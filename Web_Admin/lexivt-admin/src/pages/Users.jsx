@@ -1,25 +1,14 @@
 import { useState, useEffect } from "react";
-import {
-  Search,
-  Eye,
-  ShieldBan,
-  ShieldCheck,
-  X,
-  Trophy,
-  Flame,
-  BookOpen,
-} from "lucide-react";
-
+import { Search, Eye, ShieldBan, ShieldCheck, X } from "lucide-react";
 import { adminFetch } from "../utils/adminApi";
 
 export default function Users() {
-  // Khởi tạo mảng rỗng để chờ dữ liệu từ API
   const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
+  const [sortBy, setSortBy] = useState("newest");
   const [selectedUser, setSelectedUser] = useState(null);
 
-  // Gọi API lấy danh sách học viên khi trang vừa load
   useEffect(() => {
     fetchUsers();
   }, []);
@@ -29,259 +18,217 @@ export default function Users() {
       const response = await adminFetch("/api/users");
       if (response.ok) {
         const data = await response.json();
-        
-        // Đảm bảo dữ liệu nhận được chắc chắn là một mảng
-        if (Array.isArray(data)) {
-          setUsers(data);
-        } else if (data && Array.isArray(data.users)) {
-          setUsers(data.users);
-        } else {
-          setUsers([]); 
-        }
+        const raw = Array.isArray(data) ? data : data?.users || [];
+        setUsers(raw.filter((u) => u.role !== "admin"));
       }
     } catch (error) {
-      console.error("Lỗi khi tải danh sách người dùng:", error);
-      setUsers([]); 
+      console.error("Lỗi tải danh sách học viên:", error);
     }
   };
-  // Logic lọc (Search + Status)
-  const filteredUsers = users.filter((user) => {
-    const searchLower = searchTerm.toLowerCase();
-    // Thêm fallback || "" đề phòng dữ liệu bị rỗng
-    const name = user.name || "";
-    const email = user.email || "";
-    
-    const matchesSearch =
-      name.toLowerCase().includes(searchLower) ||
-      email.toLowerCase().includes(searchLower);
 
-    // Mặc định tài khoản không có trường status là Active
-    const currentStatus = user.status || "Active";
-    const matchesStatus =
-      filterStatus === "All" || currentStatus === filterStatus;
+  const filteredUsers = users
+    .filter((u) => {
+      const q = searchTerm.toLowerCase();
+      const matchQ = (u.name || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q);
+      const status = u.status || "Active";
+      return matchQ && (filterStatus === "All" || status === filterStatus);
+    })
+    .sort((a, b) => {
+      if (sortBy === "xp") return (b.xp || 0) - (a.xp || 0);
+      if (sortBy === "words") return (b.wordsLearned || 0) - (a.wordsLearned || 0);
+      if (sortBy === "quizzes") return (b.quizzesCount || 0) - (a.quizzesCount || 0);
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
 
-    return matchesSearch && matchesStatus;
-  });
-
-  // Gọi API để cập nhật trạng thái Khóa / Mở khóa
   const handleToggleStatus = async (id, currentStatus) => {
     const status = currentStatus || "Active";
     const action = status === "Active" ? "khóa" : "mở khóa";
-    const isConfirm = window.confirm(`Bạn có chắc chắn muốn ${action} tài khoản này?`);
+    if (!window.confirm(`Bạn có chắc chắn muốn ${action} tài khoản này?`)) return;
 
-    if (isConfirm) {
-      try {
-        const newStatus = status === "Active" ? "Banned" : "Active";
-        
-        // Gọi API cập nhật lên Node.js
-        const response = await adminFetch(`/api/users/${id}/status`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus })
-        });
-
-        if (response.ok) {
-          // Cập nhật lại giao diện ngay lập tức
-          setUsers(
-            users.map((user) =>
-              user._id === id ? { ...user, status: newStatus } : user
-            )
-          );
-        } else {
-          alert("Lỗi từ server khi cập nhật trạng thái!");
-        }
-      } catch (error) {
-        console.error("Lỗi cập nhật trạng thái:", error);
-        alert("Có lỗi xảy ra khi kết nối với server!");
+    try {
+      const newStatus = status === "Active" ? "Banned" : "Active";
+      const response = await adminFetch(`/api/users/${id}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (response.ok) {
+        setUsers((prev) => prev.map((u) => (u._id === id ? { ...u, status: newStatus } : u)));
+      } else {
+        alert("Lỗi khi cập nhật trạng thái!");
       }
+    } catch {
+      alert("Không thể kết nối đến máy chủ!");
     }
   };
 
-  // Hàm chuyển đổi định dạng ngày tháng từ MongoDB (ISO) sang DD/MM/YYYY
-  const formatDate = (dateString) => {
-    if (!dateString) return "Chưa cập nhật";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("vi-VN");
-  };
+  const formatDate = (d) => (d ? new Date(d).toLocaleDateString("vi-VN") : "Chưa học");
+  const calcLevel = (xp) => Math.floor(Math.sqrt(Math.max(0, Number(xp) || 0) / 100)) + 1;
 
   return (
-    <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-800">Quản lý Người dùng</h1>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[28px] font-extrabold text-[#0F172A]">Quản lý Học viên</h1>
+        <p className="text-sm text-[#64748B]">Theo dõi tiến độ học tập, điểm XP, chuỗi Streak và trạng thái tài khoản.</p>
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex gap-4">
+      <div className="soft-card p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <Search
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            size={20}
-          />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" size={16} />
           <input
             type="text"
-            placeholder="Tìm kiếm theo tên, email học viên..."
+            placeholder="Tìm kiếm theo tên hoặc email học viên..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-blue-500"
+            className="w-full pl-10 pr-4 py-2 text-sm rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:outline-none focus:border-[#2563EB]"
           />
         </div>
-
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-3.5 py-2 text-xs font-medium rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A]"
+        >
+          <option value="newest">Sắp xếp: Mới nhất</option>
+          <option value="xp">Sắp xếp: XP cao nhất</option>
+          <option value="words">Sắp xếp: Nhiều từ thuộc nhất</option>
+          <option value="quizzes">Sắp xếp: Nhiều bài Quiz nhất</option>
+        </select>
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="bg-gray-50 border border-gray-200 text-gray-700 py-2 px-4 rounded-lg focus:outline-none focus:border-blue-500 min-w-[200px]"
+          className="px-3.5 py-2 text-xs font-medium rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A]"
         >
-          <option value="All">Tất cả trạng thái</option>
+          <option value="All">Tất cả trạng thái ({users.length})</option>
           <option value="Active">Đang hoạt động</option>
-          <option value="Banned">Đã bị khóa (Banned)</option>
+          <option value="Banned">Đã bị khóa</option>
         </select>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 text-gray-600 text-sm border-b border-gray-200">
-              <th className="p-4 font-medium">Học viên</th>
-              <th className="p-4 font-medium">Điểm XP</th>
-              <th className="p-4 font-medium">Chuỗi ngày (Streak)</th>
-              <th className="p-4 font-medium">Trạng thái</th>
-              <th className="p-4 font-medium text-center">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {filteredUsers.length > 0 ? (
-              filteredUsers.map((user) => {
-                const currentStatus = user.status || "Active";
-                return (
-                  <tr key={user._id} className="hover:bg-gray-50">
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold uppercase">
-                          {user.name ? user.name.charAt(0) : "?"}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-gray-800">
-                            {user.name}
-                          </p>
-                          <p className="text-sm text-gray-500">{user.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4 font-medium text-yellow-600">
-                      {(user.xp || 0).toLocaleString()} XP
-                    </td>
-                    <td className="p-4 font-medium text-orange-500">
-                      {user.streakDays || 0} ngày
-                    </td>
-                    <td className="p-4">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          currentStatus === "Active"
-                            ? "bg-green-50 text-green-700"
-                            : "bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {currentStatus === "Active" ? "Hoạt động" : "Bị khóa"}
-                      </span>
-                    </td>
-                    <td className="p-4 text-center">
-                      <button
-                        onClick={() => setSelectedUser(user)}
-                        className="text-gray-400 hover:text-blue-600 mx-2 transition-colors"
-                        title="Xem chi tiết"
-                      >
-                        <Eye size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleToggleStatus(user._id, currentStatus)}
-                        className={`mx-2 transition-colors ${
-                          currentStatus === "Active"
-                            ? "text-gray-400 hover:text-red-600"
-                            : "text-red-500 hover:text-green-600"
-                        }`}
-                        title={
-                          currentStatus === "Active"
-                            ? "Khóa tài khoản"
-                            : "Mở khóa tài khoản"
-                        }
-                      >
-                        {currentStatus === "Active" ? (
-                          <ShieldBan size={18} />
-                        ) : (
-                          <ShieldCheck size={18} />
-                        )}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan="5" className="p-8 text-center text-gray-500">
-                  Không tìm thấy học viên nào.
-                </td>
+      <div className="soft-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-[#F8FAFC] text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#E2E8F0]">
+                <th className="py-3.5 px-4 font-semibold">Học viên</th>
+                <th className="py-3.5 px-4 font-semibold">Cấp độ / XP</th>
+                <th className="py-3.5 px-4 font-semibold">Từ thuộc / Quiz</th>
+                <th className="py-3.5 px-4 font-semibold">Streak</th>
+                <th className="py-3.5 px-4 font-semibold">Học gần nhất</th>
+                <th className="py-3.5 px-4 font-semibold">Trạng thái</th>
+                <th className="py-3.5 px-4 font-semibold text-right">Thao tác</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
+              {filteredUsers.length > 0 ? (
+                filteredUsers.map((user) => {
+                  const status = user.status || "Active";
+                  return (
+                    <tr key={user._id} className="hover:bg-[#EFF6FF]/40 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[#EFF6FF] text-[#2563EB] font-bold text-xs flex items-center justify-center uppercase border border-blue-200 shrink-0">
+                            {(user.name || "?").charAt(0)}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-[#0F172A]">{user.name}</div>
+                            <div className="text-xs text-[#64748B]">{user.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-[#0F172A]">{(user.xp || 0).toLocaleString()} XP</div>
+                        <div className="text-xs text-[#64748B]">Cấp {calcLevel(user.xp)}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-[#0F172A]">{user.wordsLearned || 0} từ</div>
+                        <div className="text-xs text-[#64748B]">{user.quizzesCount || 0} bài Quiz</div>
+                      </td>
+                      <td className="py-3.5 px-4 font-medium text-[#0F172A]">{user.streakDays || 0} ngày</td>
+                      <td className="py-3.5 px-4 text-xs text-[#64748B]">{formatDate(user.lastStudyDate)}</td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                            status === "Active"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-red-50 text-[#EF4444] border-red-200"
+                          }`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${status === "Active" ? "bg-[#10B981]" : "bg-[#EF4444]"}`} />
+                          {status === "Active" ? "Hoạt động" : "Bị khóa"}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                        <button
+                          onClick={() => setSelectedUser(user)}
+                          className="px-2.5 py-1.5 rounded-[10px] bg-[#EFF6FF] hover:bg-[#2563EB] text-[#2563EB] hover:text-white text-xs font-semibold transition-colors"
+                        >
+                          Chi tiết
+                        </button>
+                        <button
+                          onClick={() => handleToggleStatus(user._id, status)}
+                          className={`p-1.5 rounded-[10px] border border-[#E2E8F0] transition-colors ${
+                            status === "Active" ? "text-[#64748B] hover:text-[#EF4444] hover:bg-red-50" : "text-[#EF4444] hover:text-[#10B981] hover:bg-emerald-50"
+                          }`}
+                          title={status === "Active" ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+                        >
+                          {status === "Active" ? <ShieldBan size={15} /> : <ShieldCheck size={15} />}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan="7" className="p-10 text-center text-sm text-[#64748B]">Không tìm thấy học viên nào.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Modal hiển thị chi tiết người dùng */}
       {selectedUser && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden relative">
-            <div className="h-24 bg-gradient-to-r from-blue-500 to-indigo-600"></div>
-
-            <button
-              onClick={() => setSelectedUser(null)}
-              className="absolute top-4 right-4 text-white hover:text-gray-200 bg-black/20 rounded-full p-1"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="px-6 pb-6 relative">
-              <div className="w-20 h-20 rounded-full bg-white border-4 border-white shadow-md flex items-center justify-center text-3xl font-bold text-blue-600 absolute -top-10 left-6 uppercase">
-                {selectedUser.name ? selectedUser.name.charAt(0) : "?"}
+        <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-md bg-white rounded-[16px] border border-[#E2E8F0] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-[#0F172A]">{selectedUser.name}</h2>
+                <p className="text-xs text-[#64748B]">{selectedUser.email}</p>
               </div>
-
-              <div className="pt-12">
-                <h2 className="text-xl font-bold text-gray-800">
-                  {selectedUser.name}
-                </h2>
-                <p className="text-gray-500">{selectedUser.email}</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  Ngày tham gia: {formatDate(selectedUser.createdAt)}
-                </p>
+              <button onClick={() => setSelectedUser(null)} className="p-1.5 rounded-lg text-[#64748B] hover:bg-slate-100">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-3 gap-3 text-center">
+                {[
+                  { label: "Tổng XP", val: (selectedUser.xp || 0).toLocaleString() },
+                  { label: "Cấp độ", val: `Cấp ${calcLevel(selectedUser.xp)}` },
+                  { label: "Streak", val: `${selectedUser.streakDays || 0} ngày` },
+                  { label: "Từ đã thuộc", val: `${selectedUser.wordsLearned || 0}` },
+                  { label: "Bài Quiz", val: `${selectedUser.quizzesCount || 0}` },
+                  { label: "Mục tiêu tuần", val: `${selectedUser.weeklyLessonsCompleted || 0}/5` },
+                ].map((b) => (
+                  <div key={b.label} className="p-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-base font-bold text-[#0F172A]">{b.val}</div>
+                    <div className="text-[11px] text-[#64748B] mt-0.5">{b.label}</div>
+                  </div>
+                ))}
               </div>
-
-              <div className="grid grid-cols-2 gap-4 mt-6">
-                <div className="bg-orange-50 p-4 rounded-xl border border-orange-100 flex flex-col items-center justify-center">
-                  <Flame className="text-orange-500 mb-2" size={28} />
-                  <p className="text-2xl font-bold text-gray-800">
-                    {selectedUser.streakDays || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">
-                    Chuỗi ngày
-                  </p>
+              <div className="text-xs text-[#64748B] space-y-1.5 pt-2 border-t border-[#E2E8F0]">
+                <div className="flex justify-between">
+                  <span>Thời gian học tích lũy:</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {selectedUser.timeLearnedMinutes > 100000 ? 0 : selectedUser.timeLearnedMinutes || 0} phút
+                  </span>
                 </div>
-
-                <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-100 flex flex-col items-center justify-center">
-                  <Trophy className="text-yellow-600 mb-2" size={28} />
-                  <p className="text-2xl font-bold text-gray-800">
-                    {selectedUser.xp || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">
-                    Tổng XP
-                  </p>
+                <div className="flex justify-between">
+                  <span>Từ đang theo dõi XAI:</span>
+                  <span className="font-semibold text-[#0F172A]">{(selectedUser.vocabProgress || []).length} từ</span>
                 </div>
-
-                <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex flex-col items-center justify-center col-span-2">
-                  <BookOpen className="text-blue-500 mb-2" size={28} />
-                  <p className="text-2xl font-bold text-gray-800">
-                    {selectedUser.wordsLearned || 0}
-                  </p>
-                  <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">
-                    Từ vựng đã thuộc
-                  </p>
+                <div className="flex justify-between">
+                  <span>Ngày tham gia:</span>
+                  <span className="font-semibold text-[#0F172A]">{formatDate(selectedUser.createdAt)}</span>
                 </div>
               </div>
             </div>

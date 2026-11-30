@@ -1,7 +1,5 @@
 package com.example.doan3.ui.profile
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.ImageView
@@ -12,6 +10,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.example.doan3.R
 import com.google.android.material.card.MaterialCardView
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 class SendEmailActivity : AppCompatActivity() {
 
@@ -30,7 +31,6 @@ class SendEmailActivity : AppCompatActivity() {
 
         btnBack.setOnClickListener { finish() }
 
-        // Điền sẵn chủ đề / nội dung nếu được chuyển từ màn Quên mật khẩu
         intent.getStringExtra("PREFILL_TOPIC")?.let {
             selectedTopic = it
             tvSelectedTopic.text = it
@@ -68,19 +68,40 @@ class SendEmailActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                data = Uri.parse("mailto:support@lexivt.edu.vn")
-                putExtra(Intent.EXTRA_SUBJECT, "[LexiVT Hỗ trợ] $selectedTopic")
-                putExtra(Intent.EXTRA_TEXT, content)
-            }
+            btnSubmitRequest.isEnabled = false
+            Toast.makeText(this, "Đang gửi yêu cầu tới Quản trị viên...", Toast.LENGTH_SHORT).show()
 
-            if (emailIntent.resolveActivity(packageManager) != null) {
-                startActivity(Intent.createChooser(emailIntent, "Chọn ứng dụng gửi email"))
-                finish()
-            } else {
-                Toast.makeText(this, "Đã ghi nhận yêu cầu hỗ trợ: $selectedTopic", Toast.LENGTH_LONG).show()
-                finish()
-            }
+            RetrofitClient.getInstance(this)
+                .submitSupportTicket(CreateSupportRequest(selectedTopic, content))
+                .enqueue(object : Callback<CreateSupportResponse> {
+                    override fun onResponse(
+                        call: Call<CreateSupportResponse>,
+                        response: Response<CreateSupportResponse>
+                    ) {
+                        if (isFinishing || isDestroyed) return
+                        btnSubmitRequest.isEnabled = true
+                        if (response.isSuccessful) {
+                            AlertDialog.Builder(this@SendEmailActivity)
+                                .setTitle("Đã gửi thành công ✅")
+                                .setMessage("Yêu cầu hỗ trợ của bạn đã được chuyển thẳng tới Admin. Bạn sẽ nhận được phản hồi ngay tại mục Thông báo trên App!")
+                                .setPositiveButton("Đóng") { _, _ -> finish() }
+                                .setCancelable(false)
+                                .show()
+                        } else {
+                            Toast.makeText(
+                                this@SendEmailActivity,
+                                "Không thể gửi yêu cầu (${response.code()}). Vui lòng thử lại!",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+
+                    override fun onFailure(call: Call<CreateSupportResponse>, t: Throwable) {
+                        if (isFinishing || isDestroyed) return
+                        btnSubmitRequest.isEnabled = true
+                        Toast.makeText(this@SendEmailActivity, "Lỗi kết nối máy chủ: ${t.message}", Toast.LENGTH_LONG).show()
+                    }
+                })
         }
     }
 }

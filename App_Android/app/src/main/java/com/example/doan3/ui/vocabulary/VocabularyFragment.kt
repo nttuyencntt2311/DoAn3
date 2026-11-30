@@ -23,6 +23,8 @@ import com.example.doan3.ui.profile.PersonalVocabRequest
 import com.example.doan3.ui.profile.PersonalVocabResponse
 import android.content.Intent
 import com.example.doan3.ui.profile.KhamPhaActivity
+import com.example.doan3.ui.profile.MyNotificationsResponse
+import com.example.doan3.ui.profile.SendEmailActivity
 import com.example.doan3.ui.profile.PredictForgettingResponse
 import com.example.doan3.ui.profile.RetrofitClient
 import com.example.doan3.ui.profile.SoundHapticHelper
@@ -83,43 +85,48 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
 
         binding.btnNotification.setOnClickListener {
             val ctx = context ?: return@setOnClickListener
-            Toast.makeText(ctx, "🧠 Đang kiểm tra từ vựng sắp quên...", Toast.LENGTH_SHORT).show()
-            RetrofitClient.getInstance(ctx).getPredictiveFlashcards()
-                .enqueue(object : Callback<PredictForgettingResponse> {
+            Toast.makeText(ctx, "🔔 Đang tải hộp thư thông báo...", Toast.LENGTH_SHORT).show()
+            RetrofitClient.getInstance(ctx).getMyNotifications()
+                .enqueue(object : Callback<MyNotificationsResponse> {
                     override fun onResponse(
-                        call: Call<PredictForgettingResponse>,
-                        response: Response<PredictForgettingResponse>
+                        call: Call<MyNotificationsResponse>,
+                        response: Response<MyNotificationsResponse>
                     ) {
                         if (!isAdded) return
-                        val cards = response.body()?.predictiveFlashcards ?: emptyList()
-                        if (cards.isEmpty()) {
-                            AlertDialog.Builder(ctx)
-                                .setTitle("Trí nhớ đang rất tốt! 🌟")
-                                .setMessage("Sổ tay Tiên tri XAI chưa phát hiện từ nào sắp quên hôm nay. Tiếp tục giữ vững phong độ nhé!")
-                                .setPositiveButton("Đóng", null)
-                                .show()
-                        } else {
-                            val preview = cards.take(5).joinToString("\n") {
-                                "• ${it.wordText}: ${it.meaning}"
-                            }
-                            AlertDialog.Builder(ctx)
-                                .setTitle("🔔 Nhắc ôn XAI (${cards.size} từ dễ quên)")
-                                .setMessage("Hệ thống XAI phát hiện ${cards.size} từ đang có nguy cơ quên cao:\n\n$preview")
-                                .setNegativeButton("Để sau", null)
-                                .setPositiveButton("Ôn ngay 🔥") { _, _ ->
-                                    val intent = Intent(ctx, KhamPhaActivity::class.java).apply {
-                                        putStringArrayListExtra("PREDICTIVE_WORDS", ArrayList(cards.map { it.wordText }))
-                                        putExtra("CATEGORY_NAME", "Sổ tay Tiên tri XAI")
-                                    }
-                                    startActivity(intent)
-                                }
-                                .show()
+                        val body = response.body()
+                        val list = body?.notifications ?: emptyList()
+
+                        // Đánh dấu đã đọc các thông báo chưa đọc
+                        list.filter { !it.isRead && it.id.isNotBlank() }.forEach { item ->
+                            RetrofitClient.getInstance(ctx).markNotificationRead(item.id)
+                                .enqueue(object : Callback<Any> {
+                                    override fun onResponse(c: Call<Any>, r: Response<Any>) {}
+                                    override fun onFailure(c: Call<Any>, t: Throwable) {}
+                                })
                         }
+
+                        val contentText = if (list.isEmpty()) {
+                            "Hiện chưa có thông báo mới từ Quản trị viên.\n\nNếu bạn gặp lỗi hoặc muốn góp ý bài học, hãy bấm 'Gửi báo lỗi / Góp ý' bên dưới nhé!"
+                        } else {
+                            list.take(6).joinToString("\n\n") { n ->
+                                val tag = if (!n.isRead) "🆕 " else "📌 "
+                                "$tag${n.title}\n${n.message}"
+                            }
+                        }
+
+                        AlertDialog.Builder(ctx)
+                            .setTitle("🔔 Thông báo từ LexiVT Admin (${body?.unreadCount ?: 0} mới)")
+                            .setMessage(contentText)
+                            .setNeutralButton("Gửi báo lỗi / Góp ý") { _, _ ->
+                                startActivity(Intent(ctx, SendEmailActivity::class.java))
+                            }
+                            .setPositiveButton("Đóng", null)
+                            .show()
                     }
 
-                    override fun onFailure(call: Call<PredictForgettingResponse>, t: Throwable) {
+                    override fun onFailure(call: Call<MyNotificationsResponse>, t: Throwable) {
                         if (!isAdded) return
-                        Toast.makeText(ctx, "Không thể kiểm tra nhắc ôn lúc này", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Không thể tải thông báo lúc này", Toast.LENGTH_SHORT).show()
                     }
                 })
         }

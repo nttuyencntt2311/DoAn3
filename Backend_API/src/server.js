@@ -15,6 +15,7 @@ const vocabRoutes = require('./routes/vocabRoutes.js');
 const statsRoutes = require('./routes/statsRoutes.js');
 const aiRoutes = require('./routes/aiRoutes.js');
 const userRoutes = require('./routes/userRoutes.js');
+const notificationRoutes = require('./routes/notificationRoutes.js');
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use('/api/ai', aiRoutes);
 
 
 app.use('/api/users', userRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 
 

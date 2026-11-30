@@ -293,6 +293,22 @@
   <component name="ChangeListManager">
     <list default="true" id="2508fff4-1aa2-44b7-973b-9551b8f00a31" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/home/HomeFragment.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/home/HomeFragment.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/profile/ApiService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/profile/ApiService.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/profile/SendEmail.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/profile/SendEmail.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/vocabulary/VocabularyFragment.kt" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/java/com/example/doan3/ui/vocabulary/VocabularyFragment.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app/src/main/res/layout/fragment_home.xml" beforeDir="false" afterPath="$PROJECT_DIR$/app/src/main/res/layout/fragment_home.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Backend_API/src/routes/statsRoutes.js" beforeDir="false" afterPath="$PROJECT_DIR$/../Backend_API/src/routes/statsRoutes.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Backend_API/src/server.js" beforeDir="false" afterPath="$PROJECT_DIR$/../Backend_API/src/server.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/App.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/index.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/layouts/AdminLayout.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/layouts/AdminLayout.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Dashboard.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Dashboard.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Login.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Login.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Users.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Users.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Vocabulary.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/Vocabulary.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/XaiAnalytics.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/pages/XaiAnalytics.jsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/utils/adminApi.js" beforeDir="false" afterPath="$PROJECT_DIR$/../Web_Admin/lexivt-admin/src/utils/adminApi.js" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

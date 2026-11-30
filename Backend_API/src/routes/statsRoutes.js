@@ -149,34 +149,93 @@ router.get('/learning', verifyToken, async (req, res) => {
 // =====================================
 router.get('/dashboard', verifyToken, requireAdmin, async (req, res) => {
   try {
-    // 1. Đếm tổng số từ vựng trong hệ thống
-    const totalVocab = await VocabularyModel.countDocuments();
+    const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS);
 
-    // 2. Đếm tổng số học viên trong hệ thống
-    const totalUsers = await UserModel.countDocuments();
+    const [
+      totalVocab,
+      totalUsers,
+      totalQuizzes,
+      newestUsers,
+      topStudentsRaw,
+      recentHistories,
+      vocabByCategoryRaw,
+    ] = await Promise.all([
+      VocabularyModel.countDocuments(),
+      UserModel.countDocuments({ role: { $ne: 'admin' } }),
+      HistoryModel.countDocuments(),
+      UserModel.find({ role: { $ne: 'admin' } }).sort({ createdAt: -1 }).limit(5).select('name email createdAt'),
+      UserModel.find({ role: { $ne: 'admin' } })
+        .sort({ xp: -1 })
+        .limit(5)
+        .select('name email xp level streakDays wordsLearned quizzesCount'),
+      HistoryModel.find({ createdAt: { $gte: sevenDaysAgo } }).select('score totalQuestions createdAt'),
+      VocabularyModel.aggregate([
+        { $group: { _id: { $ifNull: ['$category', 'Chưa phân loại'] }, count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 6 },
+      ]),
+    ]);
 
-    // 3. Lấy 4 người dùng đăng ký mới nhất làm danh sách "Hoạt động gần đây"
-    const newestUsers = await UserModel.find()
-      .sort({ createdAt: -1 }) // -1 là xếp ngày mới nhất lên đầu
-      .limit(4);
-
-    const recentActivities = newestUsers.map(user => ({
+    const recentActivities = newestUsers.map((user) => ({
       id: user._id,
-      user: user.name || "Học viên mới",
-      action: "vừa đăng ký tài khoản mới",
-      time: new Date(user.createdAt).toLocaleDateString('vi-VN') 
+      user: user.name || 'Học viên mới',
+      email: user.email || '',
+      action: 'vừa đăng ký tài khoản mới',
+      time: new Date(user.createdAt).toLocaleDateString('vi-VN'),
     }));
 
-    // Gửi JSON về cho Frontend React
+    // Biểu đồ lượt làm Quiz 7 ngày gần nhất (T2 -> CN theo giờ VN UTC+7)
+    const dayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const dayCounts = [0, 0, 0, 0, 0, 0, 0];
+    let scoreSum = 0;
+    let qSum = 0;
+    recentHistories.forEach((h) => {
+      scoreSum += Number(h.score) || 0;
+      qSum += Number(h.totalQuestions) || 0;
+      const vnDate = new Date(new Date(h.createdAt).getTime() + VN_OFFSET_MS);
+      let idx = vnDate.getUTCDay() - 1;
+      if (idx === -1) idx = 6;
+      dayCounts[idx] += 1;
+    });
+
+    const quizActivity7Days = dayLabels.map((label, i) => ({
+      label,
+      count: dayCounts[i],
+    }));
+
+    const avgRecentAccuracy = qSum > 0 ? Math.round((scoreSum / qSum) * 100) : 0;
+
+    const vocabByCategory = vocabByCategoryRaw.map((c) => ({
+      category: c._id || 'Chưa phân loại',
+      count: c.count,
+    }));
+
+    const topStudents = topStudentsRaw.map((u) => ({
+      id: u._id,
+      name: u.name || 'Học viên',
+      email: u.email || '',
+      xp: u.xp || 0,
+      level: Math.floor(Math.sqrt(Math.max(0, u.xp || 0) / 100)) + 1,
+      streakDays: u.streakDays || 0,
+      wordsLearned: u.wordsLearned || 0,
+      quizzesCount: u.quizzesCount || 0,
+    }));
+
     res.status(200).json({
       totalVocab,
       totalUsers,
-      recentActivities
+      totalQuizzes,
+      avgRecentAccuracy,
+      quizActivity7Days,
+      vocabByCategory,
+      topStudents,
+      recentActivities,
     });
-
   } catch (error) {
-    console.error("Lỗi lấy dữ liệu Dashboard:", error);
-    res.status(500).json({ message: "Lỗi Server khi lấy dữ liệu Dashboard" });
+    console.error('Lỗi lấy dữ liệu Dashboard:', error);
+    res.status(500).json({ message: 'Lỗi Server khi lấy dữ liệu Dashboard' });
   }
 });
 

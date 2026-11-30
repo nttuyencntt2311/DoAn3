@@ -1,5 +1,7 @@
 package com.example.doan3.ui.home
 
+import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -16,11 +18,18 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.example.doan3.MainActivity
+import com.example.doan3.R
+import android.widget.RelativeLayout
+import android.widget.ImageView
+import android.content.res.ColorStateList
 import com.example.doan3.databinding.FragmentHomeBinding
 import com.example.doan3.ui.profile.KhamPhaActivity
 import com.example.doan3.ui.profile.PredictForgettingResponse
 import com.example.doan3.ui.profile.PredictiveFlashcard
 import com.example.doan3.ui.profile.RetrofitClient
+import android.widget.Toast
+import com.example.doan3.ui.profile.MyNotificationsResponse
+import com.example.doan3.ui.profile.SendEmailActivity
 import com.example.doan3.ui.roadmap.IeltsQuizActivity
 import com.example.doan3.ui.roadmap.QuizQuestion
 import com.example.doan3.ui.vocabulary.Vocabulary
@@ -36,7 +45,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import android.content.Context
+import java.util.TimeZone
+import com.example.doan3.ui.profile.SupportTicketItem
+import com.example.doan3.ui.profile.AppNotificationItem
 import kotlin.math.roundToInt
 
 class HomeFragment : Fragment() {
@@ -113,6 +124,15 @@ class HomeFragment : Fragment() {
             binding.layoutHomeError.visibility = View.GONE
             refreshAllData()
         }
+
+        val badgeBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#EF4444"))
+        }
+        binding.tvNotifBadge.background = badgeBg
+        binding.btnHomeNotifications.setOnClickListener {
+            openNotificationsInbox()
+        }
     }
 
     override fun onResume() {
@@ -127,6 +147,7 @@ class HomeFragment : Fragment() {
         syncDailyVocabProgress()
         renderDailyGoalCard()
         checkPredictiveFlashcards()
+        fetchUnreadNotificationsBadge()
     }
 
     private fun renderWeeklyStreakStrip(streakDays: Int) {
@@ -561,6 +582,560 @@ class HomeFragment : Fragment() {
                 binding.layoutHomeError.visibility = View.VISIBLE
             }
         })
+    }
+
+
+    private fun fetchUnreadNotificationsBadge() {
+        val ctx = context ?: return
+        RetrofitClient.getInstance(ctx).getMyNotifications()
+            .enqueue(object : Callback<MyNotificationsResponse> {
+                override fun onResponse(
+                    call: Call<MyNotificationsResponse>,
+                    response: Response<MyNotificationsResponse>
+                ) {
+                    if (_binding == null || !isAdded) return
+                    val unread = response.body()?.unreadCount ?: 0
+                    if (unread > 0) {
+                        binding.tvNotifBadge.visibility = View.VISIBLE
+                        binding.tvNotifBadge.text = if (unread > 9) "9+" else unread.toString()
+                    } else {
+                        binding.tvNotifBadge.visibility = View.GONE
+                    }
+                }
+
+                override fun onFailure(call: Call<MyNotificationsResponse>, t: Throwable) {
+                    // Bỏ qua im lặng khi mạng yếu
+                }
+            })
+    }
+
+    private fun openNotificationsInbox() {
+        val ctx = context ?: return
+        RetrofitClient.getInstance(ctx).getMyNotifications()
+            .enqueue(object : Callback<MyNotificationsResponse> {
+                override fun onResponse(
+                    call: Call<MyNotificationsResponse>,
+                    response: Response<MyNotificationsResponse>
+                ) {
+                    if (_binding == null || !isAdded) return
+                    val body = response.body()
+                    val list = body?.notifications ?: emptyList()
+                    val tickets = body?.myTickets ?: emptyList()
+                    val unreadCount = body?.unreadCount ?: 0
+
+                    list.filter { !it.isRead && it.id.isNotBlank() }.forEach { item ->
+                        RetrofitClient.getInstance(ctx).markNotificationRead(item.id)
+                            .enqueue(object : Callback<Any> {
+                                override fun onResponse(c: Call<Any>, r: Response<Any>) {}
+                                override fun onFailure(c: Call<Any>, t: Throwable) {}
+                            })
+                    }
+                    binding.tvNotifBadge.visibility = View.GONE
+                    showNotificationsBottomSheet(ctx, list, tickets, unreadCount)
+                }
+
+                override fun onFailure(call: Call<MyNotificationsResponse>, t: Throwable) {
+                    if (_binding == null || !isAdded) return
+                    Toast.makeText(ctx, "Không thể tải thông báo lúc này", Toast.LENGTH_SHORT).show()
+                }
+            })
+    }
+
+    private fun formatIsoTime(iso: String?): String {
+        if (iso.isNullOrBlank()) return ""
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val clean = iso.substringBefore(".").substringBefore("Z")
+            val date = parser.parse(clean) ?: return ""
+            SimpleDateFormat("HH:mm • dd/MM", Locale.getDefault()).format(date)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun showNotificationsBottomSheet(
+        ctx: Context,
+        notifications: List<AppNotificationItem>,
+        tickets: List<SupportTicketItem>,
+        unreadCount: Int
+    ) {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).roundToInt()
+
+        val dialog = Dialog(ctx, android.R.style.Theme_Material_Light_NoActionBar)
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F6F8FC"))
+            fitsSystemWindows = true
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        // 1. Header đồng bộ 100% với Kho từ vựng (icon ic_arrow_back + tiêu đề giữa + nút xanh bo tròn)
+        val header = RelativeLayout(ctx).apply {
+            setPadding(dp(12), dp(10), dp(16), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val btnBack = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_arrow_back)
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#0F172A"))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = RelativeLayout.LayoutParams(dp(48), dp(48)).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_START)
+                addRule(RelativeLayout.CENTER_VERTICAL)
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+        header.addView(btnBack)
+
+        val tvHeaderTitle = TextView(ctx).apply {
+            text = "Thông báo"
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+            layoutParams = RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.WRAP_CONTENT,
+                RelativeLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                addRule(RelativeLayout.CENTER_IN_PARENT)
+            }
+        }
+        header.addView(tvHeaderTitle)
+
+        val btnSupportTop = TextView(ctx).apply {
+            text = "+ Gửi hỗ trợ"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), 0, dp(14), 0)
+            setBackgroundResource(R.drawable.bg_button_selected)
+            layoutParams = RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.WRAP_CONTENT,
+                dp(36)
+            ).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_END)
+                addRule(RelativeLayout.CENTER_VERTICAL)
+            }
+            setOnClickListener {
+                dialog.dismiss()
+                startActivity(Intent(ctx, SendEmailActivity::class.java))
+            }
+        }
+        header.addView(btnSupportTop)
+        root.addView(header)
+
+        // 2. Hai thẻ thống kê nhanh đồng bộ thiết kế Kho từ vựng (Gradient xanh + Mint xanh ngọc)
+        val summaryRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dp(16), dp(6), dp(16), dp(14))
+            }
+        }
+
+        val leftCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            elevation = dp(2).toFloat()
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#3B82F6"), Color.parseColor("#1D4ED8"))
+            ).apply { cornerRadius = dp(20).toFloat() }
+        }
+        leftCard.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_bell_outline)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { bottomMargin = dp(8) }
+        })
+        leftCard.addView(TextView(ctx).apply {
+            text = if (unreadCount > 0) "Thông báo ($unreadCount mới)" else "Thông báo"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#DBEAFE"))
+        })
+        leftCard.addView(TextView(ctx).apply {
+            text = notifications.size.toString()
+            textSize = 26f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        summaryRow.addView(leftCard)
+
+        val rightCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            elevation = dp(1).toFloat()
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(6)
+            }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#ECFDF5"))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#A7F3D0"))
+            }
+        }
+        rightCard.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_check_badge)
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { bottomMargin = dp(8) }
+        })
+        rightCard.addView(TextView(ctx).apply {
+            text = "Hỗ trợ đã gửi"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#047857"))
+        })
+        rightCard.addView(TextView(ctx).apply {
+            text = tickets.size.toString()
+            textSize = 26f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#065F46"))
+        })
+        summaryRow.addView(rightCard)
+        root.addView(summaryRow)
+
+        // 3. Thanh Tab gạch chân xanh dương đồng bộ Kho từ vựng (ĐÃ THUỘC / ĐANG HỌC)
+        val tabBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dp(16), 0, dp(16), 0)
+            }
+        }
+
+        fun createTabColumn(label: String): Pair<LinearLayout, Pair<TextView, View>> {
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val tv = TextView(ctx).apply {
+                text = label
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+            }
+            val bar = View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3))
+            }
+            col.addView(tv)
+            col.addView(bar)
+            return Pair(col, Pair(tv, bar))
+        }
+
+        val (colNotif, pairNotif) = createTabColumn("TỪ ADMIN (${notifications.size})")
+        val (colTickets, pairTickets) = createTabColumn("HỖ TRỢ ĐÃ GỬI (${tickets.size})")
+        tabBar.addView(colNotif)
+        tabBar.addView(colTickets)
+        root.addView(tabBar)
+
+        root.addView(View(ctx).apply {
+            setBackgroundColor(Color.parseColor("#E2E8F0"))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+        })
+
+        // 4. Danh sách thẻ cuộn
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        val listBox = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(28))
+        }
+        scroll.addView(listBox)
+        root.addView(scroll)
+
+        fun setTabActive(pair: Pair<TextView, View>, active: Boolean) {
+            pair.first.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+            pair.first.setTextColor(Color.parseColor(if (active) "#2563EB" else "#64748B"))
+            pair.second.setBackgroundColor(if (active) Color.parseColor("#2563EB") else Color.TRANSPARENT)
+        }
+
+        fun renderNotificationsTab() {
+            setTabActive(pairNotif, true)
+            setTabActive(pairTickets, false)
+            listBox.removeAllViews()
+
+            if (notifications.isEmpty()) {
+                val emptyCard = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(24), dp(36), dp(24), dp(36))
+                    background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dp(20).toFloat()
+                        setStroke(dp(1), Color.parseColor("#E2E8F0"))
+                    }
+                }
+                emptyCard.addView(ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_bell_outline)
+                    imageTintList = ColorStateList.valueOf(Color.parseColor("#94A3B8"))
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { bottomMargin = dp(10) }
+                })
+                emptyCard.addView(TextView(ctx).apply {
+                    text = "Chưa có thông báo mới"
+                    textSize = 15.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                })
+                emptyCard.addView(TextView(ctx).apply {
+                    text = "Thông báo nhắc học và phản hồi từ Quản trị viên sẽ hiển thị tại đây."
+                    textSize = 13.5f
+                    setTextColor(Color.parseColor("#64748B"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(4), 0, 0)
+                })
+                listBox.addView(emptyCard)
+                return
+            }
+
+            notifications.forEach { n ->
+                val isNew = !n.isRead
+                val (tagLabel, tagBgHex, tagFgHex) = when (n.type) {
+                    "XAI_WARNING" -> Triple("Cảnh báo XAI", "#FEF3C7", "#B45309")
+                    "SUPPORT_REPLY" -> Triple("Phản hồi Admin", "#D1FAE5", "#047857")
+                    "REMINDER" -> Triple("Nhắc học", "#EFF6FF", "#2563EB")
+                    else -> Triple("Thông báo", "#EFF6FF", "#2563EB")
+                }
+
+                val card = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    elevation = dp(1).toFloat()
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(12) }
+                    background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dp(20).toFloat()
+                        setStroke(dp(1), Color.parseColor(if (isNew) "#93C5FD" else "#E2E8F0"))
+                    }
+                }
+
+                // Icon vuông bo góc trái đồng bộ thẻ Trang chủ
+                val iconBox = ImageView(ctx).apply {
+                    setImageResource(if (n.type == "SUPPORT_REPLY") R.drawable.ic_check_badge else R.drawable.ic_bell_outline)
+                    imageTintList = ColorStateList.valueOf(Color.parseColor(tagFgHex))
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor(tagBgHex))
+                        cornerRadius = dp(14).toFloat()
+                    }
+                }
+                card.addView(iconBox)
+
+                val contentCol = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                val topRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(4) }
+                }
+                topRow.addView(TextView(ctx).apply {
+                    text = if (isNew) "• $tagLabel" else tagLabel
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor(tagFgHex))
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor(tagBgHex))
+                        cornerRadius = dp(10).toFloat()
+                    }
+                })
+                topRow.addView(TextView(ctx).apply {
+                    text = formatIsoTime(n.createdAt)
+                    textSize = 11f
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    gravity = Gravity.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                contentCol.addView(topRow)
+
+                contentCol.addView(TextView(ctx).apply {
+                    text = n.title
+                    textSize = 15.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                })
+                contentCol.addView(TextView(ctx).apply {
+                    text = n.message
+                    textSize = 13.5f
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                    setTextColor(Color.parseColor("#475569"))
+                    setPadding(0, dp(3), 0, 0)
+                })
+                card.addView(contentCol)
+                listBox.addView(card)
+            }
+        }
+
+        fun renderTicketsTab() {
+            setTabActive(pairNotif, false)
+            setTabActive(pairTickets, true)
+            listBox.removeAllViews()
+
+            if (tickets.isEmpty()) {
+                val emptyCard = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(24), dp(36), dp(24), dp(36))
+                    background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dp(20).toFloat()
+                        setStroke(dp(1), Color.parseColor("#E2E8F0"))
+                    }
+                }
+                emptyCard.addView(ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_customer)
+                    imageTintList = ColorStateList.valueOf(Color.parseColor("#94A3B8"))
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { bottomMargin = dp(10) }
+                })
+                emptyCard.addView(TextView(ctx).apply {
+                    text = "Chưa có yêu cầu hỗ trợ nào"
+                    textSize = 15.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                })
+                emptyCard.addView(TextView(ctx).apply {
+                    text = "Bấm '+ Gửi hỗ trợ' ở góc trên phải để báo lỗi hoặc góp ý cho Admin."
+                    textSize = 13.5f
+                    setTextColor(Color.parseColor("#64748B"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(4), 0, 0)
+                })
+                listBox.addView(emptyCard)
+                return
+            }
+
+            tickets.forEach { tk ->
+                val resolved = tk.status == "RESOLVED"
+                val card = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
+                    elevation = dp(1).toFloat()
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(12) }
+                    background = GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dp(20).toFloat()
+                        setStroke(dp(1), Color.parseColor("#E2E8F0"))
+                    }
+                }
+
+                val iconBox = ImageView(ctx).apply {
+                    setImageResource(if (resolved) R.drawable.ic_check_badge else R.drawable.ic_customer)
+                    imageTintList = ColorStateList.valueOf(Color.parseColor(if (resolved) "#059669" else "#D97706"))
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor(if (resolved) "#ECFDF5" else "#FFFBEB"))
+                        cornerRadius = dp(14).toFloat()
+                    }
+                }
+                card.addView(iconBox)
+
+                val col = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+
+                val topRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(4) }
+                }
+                topRow.addView(TextView(ctx).apply {
+                    text = tk.topic
+                    textSize = 15f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#0F172A"))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                topRow.addView(TextView(ctx).apply {
+                    text = if (resolved) "Đã phản hồi" else "Đang chờ"
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor(if (resolved) "#047857" else "#B45309"))
+                    setPadding(dp(8), dp(3), dp(8), dp(3))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor(if (resolved) "#D1FAE5" else "#FEF3C7"))
+                        cornerRadius = dp(10).toFloat()
+                    }
+                })
+                col.addView(topRow)
+
+                col.addView(TextView(ctx).apply {
+                    text = tk.content
+                    textSize = 13.5f
+                    setTextColor(Color.parseColor("#475569"))
+                })
+                if (tk.adminReply.isNotBlank()) {
+                    col.addView(TextView(ctx).apply {
+                        text = "Admin phản hồi: ${tk.adminReply}"
+                        textSize = 13f
+                        setTextColor(Color.parseColor("#1D4ED8"))
+                        setPadding(dp(12), dp(9), dp(12), dp(9))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = dp(8) }
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor("#EFF6FF"))
+                            cornerRadius = dp(12).toFloat()
+                        }
+                    })
+                }
+                card.addView(col)
+                listBox.addView(card)
+            }
+        }
+
+        colNotif.setOnClickListener { renderNotificationsTab() }
+        colTickets.setOnClickListener { renderTicketsTab() }
+        leftCard.setOnClickListener { renderNotificationsTab() }
+        rightCard.setOnClickListener { renderTicketsTab() }
+        renderNotificationsTab()
+
+        dialog.setContentView(root)
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        dialog.show()
     }
 
     override fun onDestroyView() {

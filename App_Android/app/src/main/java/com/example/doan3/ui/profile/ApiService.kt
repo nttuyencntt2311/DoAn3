@@ -225,6 +225,35 @@ data class ClaimWeeklyRewardResponse(
     val error: String? = null
 )
 
+
+// === MODELS THÔNG BÁO & HỖ TRỢ 2 CHIỀU (ADMIN <-> APP) ===
+data class AppNotificationItem(
+    @SerializedName("_id") val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val type: String = "ANNOUNCEMENT",
+    val isPersonal: Boolean = false,
+    val isRead: Boolean = false,
+    val createdAt: String? = null
+)
+
+data class SupportTicketItem(
+    @SerializedName("_id") val id: String = "",
+    val topic: String = "",
+    val content: String = "",
+    val status: String = "OPEN",
+    val adminReply: String = ""
+)
+
+data class MyNotificationsResponse(
+    val unreadCount: Int = 0,
+    val notifications: List<AppNotificationItem> = emptyList(),
+    val myTickets: List<SupportTicketItem> = emptyList()
+)
+
+data class CreateSupportRequest(val topic: String, val content: String)
+data class CreateSupportResponse(val message: String? = null, val error: String? = null)
+
 // ==========================================
 //             API INTERFACE
 // ==========================================
@@ -351,6 +380,16 @@ interface ApiService {
     // --- LEADERBOARD ---
     @GET("api/users/leaderboard")
     fun getLeaderboard(): Call<List<LeaderboardUser>>
+
+    // --- THÔNG BÁO & HỖ TRỢ 2 CHIỀU ---
+    @GET("api/notifications/my")
+    fun getMyNotifications(): Call<MyNotificationsResponse>
+
+    @PUT("api/notifications/{id}/read")
+    fun markNotificationRead(@Path("id") id: String): Call<Any>
+
+    @POST("api/notifications/support")
+    fun submitSupportTicket(@Body request: CreateSupportRequest): Call<CreateSupportResponse>
 }
 
 // ==========================================
