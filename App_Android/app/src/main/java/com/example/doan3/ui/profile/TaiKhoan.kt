@@ -109,7 +109,7 @@ class TaiKhoanFragment : Fragment() {
                     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
                 }
                 ReminderScheduler.scheduleDailyReminder(requireContext())
-                Toast.makeText(requireContext(), "Đã bật nhắc học lúc 20:00 mỗi ngày 🔔", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "Đã bật nhắc học lúc 20:00 mỗi ngày", Toast.LENGTH_SHORT).show()
             } else {
                 ReminderScheduler.cancelDailyReminder(requireContext())
                 Toast.makeText(requireContext(), "Đã tắt thông báo nhắc học", Toast.LENGTH_SHORT).show()

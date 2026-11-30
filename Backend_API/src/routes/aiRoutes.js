@@ -26,6 +26,8 @@ router.get('/session/:sessionId/messages', verifyToken, aiController.getChatHist
 // Endpoint: GET /api/ai/sessions/user/:userId
 // ==========================================
 router.get('/sessions/user/:userId', verifyToken, aiController.getUserChatSessions);
+router.put('/session/:sessionId', verifyToken, aiController.updateChatSession);
+router.delete('/session/:sessionId', verifyToken, aiController.deleteChatSession);
 
 // ==========================================
 // 4. API DÀNH CHO ROADMAP (AI SINH LỘ TRÌNH)

@@ -2,6 +2,8 @@ package com.example.doan3.ui.statistics
 
 import android.content.Intent
 import android.graphics.Color
+import android.widget.ImageView
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -39,7 +41,7 @@ class StatisticsFragment : Fragment() {
     private var latestMemories: List<MemoryItem> = emptyList()
 
     private data class BadgeMilestone(
-        val emoji: String,
+        val iconRes: Int,
         val title: String,
         val subtitle: String,
         val current: Int,
@@ -135,12 +137,12 @@ class StatisticsFragment : Fragment() {
 
         // 1. Tính danh sách Huy hiệu Thành tựu dựa trên chỉ số thực tế của học viên
         val badges = listOf(
-            BadgeMilestone("🔥", "Tia lửa bền bỉ", "Học 3 ngày liên tiếp", serverStreakDays, 3, "ngày", "#EA580C", "#FFF7ED"),
-            BadgeMilestone("📚", "Kho từ khởi đầu", "Thuộc 20 từ vựng", serverTotalWords, 20, "từ", "#2563EB", "#EFF6FF"),
-            BadgeMilestone("⏳", "Chiến binh chăm chỉ", "Tích lũy 2 giờ học", serverTotalHours, 2, "giờ", "#7C3AED", "#F5F3FF"),
-            BadgeMilestone("🎯", "Bậc thầy chính xác", "Đạt độ chính xác 60%", serverAccuracy, 60, "%", "#059669", "#ECFDF5"),
-            BadgeMilestone("⚡", "Chuỗi 7 ngày vàng", "Duy trì 7 ngày liên tiếp", serverStreakDays, 7, "ngày", "#D97706", "#FFFBEB"),
-            BadgeMilestone("👑", "Học giả 100 từ", "Chinh phục 100 từ vựng", serverTotalWords, 100, "từ", "#4F46E5", "#EEF2FF")
+            BadgeMilestone(R.drawable.ic_flame_outline, "Tia lửa bền bỉ", "Học 3 ngày liên tiếp", serverStreakDays, 3, "ngày", "#EA580C", "#FFF7ED"),
+            BadgeMilestone(R.drawable.ic_book, "Kho từ khởi đầu", "Thuộc 20 từ vựng", serverTotalWords, 20, "từ", "#2563EB", "#EFF6FF"),
+            BadgeMilestone(R.drawable.ic_clock, "Chiến binh chăm chỉ", "Tích lũy 2 giờ học", serverTotalHours, 2, "giờ", "#7C3AED", "#F5F3FF"),
+            BadgeMilestone(R.drawable.ic_target_outline, "Bậc thầy chính xác", "Đạt độ chính xác 60%", serverAccuracy, 60, "%", "#059669", "#ECFDF5"),
+            BadgeMilestone(R.drawable.ic_zap_outline, "Chuỗi 7 ngày vàng", "Duy trì 7 ngày liên tiếp", serverStreakDays, 7, "ngày", "#D97706", "#FFFBEB"),
+            BadgeMilestone(R.drawable.ic_award_outline, "Học giả 100 từ", "Chinh phục 100 từ vựng", serverTotalWords, 100, "từ", "#4F46E5", "#EEF2FF")
         )
         val unlockedCount = badges.count { it.unlocked }
 
@@ -168,10 +170,10 @@ class StatisticsFragment : Fragment() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val tvHeroEmoji = TextView(ctx).apply {
-            text = "🏆"
-            textSize = 30f
-            setPadding(0, 0, 12.dp(), 0)
+        val tvHeroEmoji = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_award_outline)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(34.dp(), 34.dp()).apply { marginEnd = 12.dp() }
         }
         val heroTextCol = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -223,7 +225,7 @@ class StatisticsFragment : Fragment() {
         heroCard.addView(heroTrack)
 
         val btnShareAch = TextView(ctx).apply {
-            text = "📤 Chia sẻ thành tích của bạn"
+            text = "Chia sẻ thành tích của bạn"
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#1E3A8A"))
@@ -238,12 +240,12 @@ class StatisticsFragment : Fragment() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = 14.dp() }
             setOnClickListener {
-                val shareText = "🏆 Thành tích học tiếng Anh cùng LexiVT XAI của mình:\n" +
-                    "🔥 Chuỗi học liên tiếp: $serverStreakDays ngày\n" +
-                    "📚 Từ vựng đã thuộc: $serverTotalWords từ\n" +
-                    "⏱️ Tổng thời gian học: $serverTotalHours giờ\n" +
-                    "🎯 Độ chính xác: $serverAccuracy%\n" +
-                    "🏅 Đã mở khóa $unlockedCount/${badges.size} huy hiệu thành tựu! 🚀"
+                val shareText = "Thành tích học tiếng Anh cùng LexiVT XAI của mình:\n" +
+                    "Chuỗi học liên tiếp: $serverStreakDays ngày\n" +
+                    "Từ vựng đã thuộc: $serverTotalWords từ\n" +
+                    "Tổng thời gian học: $serverTotalHours giờ\n" +
+                    "Độ chính xác: $serverAccuracy%\n" +
+                    "Đã mở khóa $unlockedCount/${badges.size} huy hiệu thành tựu!"
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_SUBJECT, "Thành tích học LexiVT của tôi")
@@ -296,7 +298,7 @@ class StatisticsFragment : Fragment() {
             timelineItems.add(
                 MemoryItem(
                     date = "Cột mốc từ vựng",
-                    title = "📚 Chinh phục $serverTotalWords từ vựng cốt lõi",
+                    title = "Chinh phục $serverTotalWords từ vựng cốt lõi",
                     description = "Bạn đã nắm vững $serverTotalWords từ trong kho từ vựng cá nhân với độ thành thạo cao.",
                     xp = serverTotalWords * 15
                 )
@@ -306,7 +308,7 @@ class StatisticsFragment : Fragment() {
             timelineItems.add(
                 MemoryItem(
                     date = "Thời gian tích lũy",
-                    title = "⏱️ Hoàn thành $serverTotalHours giờ luyện tập tập trung",
+                    title = "Hoàn thành $serverTotalHours giờ luyện tập tập trung",
                     description = "Sự kiên trì đều đặn mỗi ngày giúp trí nhớ dài hạn Ebbinghaus ngày càng bền vững.",
                     xp = serverTotalHours * 50
                 )
@@ -316,7 +318,7 @@ class StatisticsFragment : Fragment() {
             timelineItems.add(
                 MemoryItem(
                     date = "Phong độ Quiz",
-                    title = "🎯 Đạt độ chính xác $serverAccuracy% trong các bài luyện tập",
+                    title = "Đạt độ chính xác $serverAccuracy% trong các bài luyện tập",
                     description = "Hệ thống XAI ghi nhận tốc độ phản xạ và khả năng ghi nhớ của bạn đang tiến bộ rõ rệt.",
                     xp = serverAccuracy * 2
                 )
@@ -325,7 +327,7 @@ class StatisticsFragment : Fragment() {
 
         if (timelineItems.isEmpty()) {
             val emptyCard = TextView(ctx).apply {
-                text = "Hãy hoàn thành bài học đầu tiên để mở khóa kỷ niệm đáng nhớ của bạn nhé! 🚀"
+                text = "Hãy hoàn thành bài học đầu tiên để mở khóa kỷ niệm đáng nhớ của bạn nhé!"
                 textSize = 13.5f
                 setTextColor(Color.parseColor("#64748B"))
                 gravity = Gravity.CENTER
@@ -395,10 +397,12 @@ class StatisticsFragment : Fragment() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val emojiBox = TextView(ctx).apply {
-            text = badge.emoji
-            textSize = 20f
-            gravity = Gravity.CENTER
+        val emojiBox = ImageView(ctx).apply {
+            setImageResource(badge.iconRes)
+            imageTintList = ColorStateList.valueOf(
+                Color.parseColor(if (badge.unlocked) badge.accentHex else "#94A3B8")
+            )
+            setPadding(9.dp(), 9.dp(), 9.dp(), 9.dp())
             layoutParams = LinearLayout.LayoutParams(38.dp(), 38.dp())
             background = GradientDrawable().apply {
                 setColor(if (badge.unlocked) Color.parseColor(badge.softBgHex) else Color.parseColor("#E2E8F0"))
@@ -750,9 +754,9 @@ class StatisticsFragment : Fragment() {
         binding.tvWhatIfRiskResult.text = "Nguy cơ quên dự kiến: $simRisk% ($deltaText)"
 
         binding.tvWhatIfRecommendation.text = when {
-            simRisk <= 25 -> "✨ Rất tối ưu! Ôn cách nhau $days ngày với độ chính xác $targetAcc% giúp giữ trí nhớ dài hạn trên ${100 - simRisk}%."
-            simRisk <= 50 -> "💡 Mức khá ổn. Nếu rút ngắn chu kỳ ôn xuống còn 1–2 ngày hoặc tăng độ chính xác lên trên 85%, nguy cơ quên sẽ giảm sâu."
-            else -> "⚠️ Nguy cơ quên cao! Để cách $days ngày mới ôn làm đường cong Ebbinghaus tụt nhanh — hãy ôn sớm hơn nhé."
+            simRisk <= 25 -> "Rất tối ưu! Ôn cách nhau $days ngày với độ chính xác $targetAcc% giúp giữ trí nhớ dài hạn trên ${100 - simRisk}%."
+            simRisk <= 50 -> "Mức khá ổn. Nếu rút ngắn chu kỳ ôn xuống còn 1–2 ngày hoặc tăng độ chính xác lên trên 85%, nguy cơ quên sẽ giảm sâu."
+            else -> "Nguy cơ quên cao! Để cách $days ngày mới ôn làm đường cong Ebbinghaus tụt nhanh — hãy ôn sớm hơn nhé."
         }
     }
 
@@ -767,10 +771,10 @@ class StatisticsFragment : Fragment() {
         val fluencyScore = (accScore * 0.85 + 10).roundToInt().coerceIn(20, 95)
 
         val factors = listOf(
-            Triple("⏱️ Chu kỳ ôn tập & Tốc độ phản xạ (SHAP #1)", fluencyScore, "#2563EB"),
-            Triple("🎯 Độ chính xác lịch sử bài làm (SHAP #2)", accScore, "#059669"),
-            Triple("🔥 Độ ổn định chuỗi ngày học (SHAP #3)", streakScore, "#EA580C"),
-            Triple("📚 Độ phủ vốn từ thành thạo (SHAP #4)", vocabScore, "#7C3AED")
+            Triple("Tốc độ phản xạ & Chu kỳ ôn tập", fluencyScore, "#2563EB"),
+            Triple("Độ chính xác bài làm", accScore, "#059669"),
+            Triple("Độ ổn định chuỗi ngày học", streakScore, "#EA580C"),
+            Triple("Độ phủ vốn từ thành thạo", vocabScore, "#7C3AED")
         )
 
         factors.forEach { (label, score, colorHex) ->
@@ -829,9 +833,9 @@ class StatisticsFragment : Fragment() {
 
         val weakest = factors.minByOrNull { it.second }
         binding.tvXaiDiagnosis.text = if (weakest != null) {
-            "🔍 Chẩn đoán XAI: Yếu tố cần cải thiện nhất hiện tại là ${weakest.first.substringAfter(" ").substringBefore(" (")} (${weakest.second}/100). Tập trung vào điểm này sẽ giúp bạn tăng tốc độ ghi nhớ nhanh nhất!"
+            "Gợi ý ưu tiên: Yếu tố cần cải thiện nhất hiện tại là ${weakest.first.lowercase()} (${weakest.second}/100). Tập trung vào điểm này sẽ giúp bạn ghi nhớ lâu hơn!"
         } else {
-            "🔍 Chẩn đoán XAI: Phong độ học tập của bạn đang cân bằng tốt!"
+            "Gợi ý ưu tiên: Phong độ học tập của bạn đang rất cân bằng!"
         }
     }
 }

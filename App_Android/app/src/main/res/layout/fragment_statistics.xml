@@ -385,7 +385,10 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="🔮 Mô phỏng What-If XAI"
+                            android:text="Mô phỏng What-If XAI"
+                        android:drawablePadding="8dp"
+                        app:drawableStartCompat="@drawable/ic_sliders_outline"
+                        app:drawableTint="#2563EB"
                             android:textColor="#0F172A"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -531,7 +534,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="💡 Kéo thanh trượt để mô phỏng phương án tối ưu trí nhớ."
+                            android:text="Kéo thanh trượt để mô phỏng phương án tối ưu trí nhớ."
                             android:textColor="#334155"
                             android:textSize="12.5sp" />
                     </LinearLayout>
@@ -560,7 +563,10 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="🧬 Hồ sơ nhận thức XAI (SHAP)"
+                        android:text="Đánh giá thói quen học tập"
+                        android:drawablePadding="8dp"
+                        app:drawableStartCompat="@drawable/ic_brain_outline"
+                        app:drawableTint="#2563EB"
                         android:textColor="#0F172A"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -587,7 +593,7 @@
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_pill_amber"
                         android:padding="12dp"
-                        android:text="🔍 Đang phân tích hồ sơ SHAP cá nhân..."
+                        android:text="Đang phân tích hồ sơ SHAP cá nhân..."
                         android:textColor="#92400E"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.Color
+import com.example.doan3.R
+import android.widget.ImageView
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -84,12 +87,12 @@ class RoadmapFragment : Fragment() {
             val topicName = aiData.topic?.takeIf { it.isNotBlank() } ?: "Lộ trình cá nhân"
             val savedList = aiData.savedRoadmaps ?: emptyList()
             if (savedList.size > 1) {
-                binding.tvOverallMotivation.text = "📚 Chủ đề: $topicName • Chạm để đổi lộ trình đã lưu (${savedList.size}) ▾"
+                binding.tvOverallMotivation.text = "Chủ đề: $topicName • Chạm để đổi lộ trình đã lưu (${savedList.size}) ▾"
                 binding.tvOverallMotivation.setOnClickListener {
                     showSwitchRoadmapDialog(savedList)
                 }
             } else {
-                binding.tvOverallMotivation.text = "📚 Chủ đề đang học: $topicName"
+                binding.tvOverallMotivation.text = "Chủ đề đang học: $topicName"
                 binding.tvOverallMotivation.setOnClickListener(null)
             }
             stepAdapter.submitList(aiData.steps)
@@ -164,7 +167,7 @@ class RoadmapFragment : Fragment() {
                             binding.btnClaimGift.isEnabled = false
                             binding.btnClaimGift.alpha = 0.6f
                             AlertDialog.Builder(ctx)
-                                .setTitle("Chúc mừng nhận thưởng! 🎁")
+                                .setTitle("Chúc mừng nhận thưởng!")
                                 .setMessage("Bạn đã nhận +${body.rewardXp} XP phần thưởng Mục tiêu tuần (Tổng: ${body.currentXp} XP • Cấp ${body.currentLevel}).")
                                 .setPositiveButton("Tuyệt vời", null)
                                 .show()
@@ -259,7 +262,7 @@ class RoadmapFragment : Fragment() {
                 }
 
                 val iconBadge = TextView(ctx).apply {
-                    text = "🧠"
+                    text = ""
                     textSize = 34f
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply {
@@ -288,10 +291,10 @@ class RoadmapFragment : Fragment() {
                 container.addView(titleTv)
 
                 val statusMessages = listOf(
-                    "🔍 Đang đọc hồ sơ hành vi & điểm mạnh của bạn...",
-                    "📚 Đang chọn lọc từ vựng trọng tâm & từ dễ quên...",
-                    "🗺️ Đang sắp xếp 4 chặng học cá nhân hóa...",
-                    "✨ Sắp hoàn tất, chuẩn bị bắt đầu học ngay nhé!"
+                    "Đang đọc hồ sơ hành vi & điểm mạnh của bạn...",
+                    "Đang chọn lọc từ vựng trọng tâm & từ dễ quên...",
+                    "Đang sắp xếp 4 chặng học cá nhân hóa...",
+                    "Sắp hoàn tất, chuẩn bị bắt đầu học ngay nhé!"
                 )
                 val statusTv = TextView(ctx).apply {
                     text = statusMessages[0]
@@ -348,12 +351,12 @@ class RoadmapFragment : Fragment() {
     private fun showSwitchRoadmapDialog(savedList: List<SavedRoadmapSummary>) {
         val ctx = context ?: return
         val labels = savedList.map { item ->
-            val mark = if (item.isActive) "✅ " else "📘 "
+            val mark = if (item.isActive) "✅ " else ""
             "$mark${item.topic} (${item.overallProgressPercent}%)"
         }.toTypedArray()
 
         AlertDialog.Builder(ctx)
-            .setTitle("Chuyển lộ trình đã lưu 📚")
+            .setTitle("Chuyển lộ trình đã lưu")
             .setItems(labels) { _, which ->
                 val chosen = savedList[which]
                 if (chosen.isActive) return@setItems

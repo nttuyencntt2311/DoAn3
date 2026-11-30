@@ -122,17 +122,17 @@ class HoSoFragment : Fragment() {
                 if (stats != null) {
                     myUserName = stats.name
                     tvProfileName?.text = stats.name
-                    tvHeaderStreak?.text = "${stats.streakDays} 🔥"
+                    tvHeaderStreak?.text = "${stats.streakDays} ngày"
                     tvStatLevel?.text = "${stats.level}"
                     AvatarHelper.saveUserLevel(ctx, stats.level)
                     tvStatDays?.text = stats.streakDays.toString()
 
                     val danhHieu = when (stats.level) {
-                        in 1..3 -> "🌱 Tân binh ngôn ngữ"
-                        in 4..9 -> "🔥 Kẻ Phá Vỡ Giới Hạn"
-                        in 10..19 -> "💎 Học giả ưu tú"
-                        in 20..49 -> "⚡ Bậc thầy giao tiếp"
-                        else -> "👑 Thần đồng ngoại ngữ"
+                        in 1..3 -> "Tân binh ngôn ngữ"
+                        in 4..9 -> "Kẻ Phá Vỡ Giới Hạn"
+                        in 10..19 -> "Học giả ưu tú"
+                        in 20..49 -> "Bậc thầy giao tiếp"
+                        else -> "Thần đồng ngoại ngữ"
                     }
 
                     tvAccountType?.text = "$danhHieu • ${stats.xp} XP"
@@ -186,11 +186,11 @@ class HoSoFragment : Fragment() {
 
     private fun setLoadingDefaultValues() {
         tvProfileName?.text = "Học viên mới"
-        tvHeaderStreak?.text = "0 🔥"
+        tvHeaderStreak?.text = "0 ngày"
         tvStatLevel?.text = "0"
         tvStatVocab?.text = "0"
         tvStatDays?.text = "0"
-        tvAccountType?.text = "🌱 Tân binh ngôn ngữ"
+        tvAccountType?.text = "Tân binh ngôn ngữ"
     }
 
     private fun setupAvatarDisplay(view: View) {
@@ -204,7 +204,7 @@ class HoSoFragment : Fragment() {
             AvatarHelper.showAvatarPickerDialog(ctx) {
                 AvatarHelper.applyAvatarToImageView(ctx, imgHeader)
                 AvatarHelper.applyAvatarToImageView(ctx, imgMain)
-                Toast.makeText(ctx, "Đã đổi Avatar mới ✨", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "Đã đổi Avatar mới", Toast.LENGTH_SHORT).show()
             }
         }
         imgMain?.setOnClickListener(openPicker)

@@ -83,7 +83,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Xin chào, tôi là LexiVT AI ✨"
+                        android:text="Xin chào, tôi là LexiVT AI"
                         android:textColor="#FFFFFF"
                         android:textSize="19sp"
                         android:textStyle="bold" />
@@ -183,14 +183,14 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
-                        <TextView
+                        <ImageView
                             android:layout_width="34dp"
                             android:layout_height="34dp"
                             android:background="@drawable/bg_circle_light_blue"
                             android:backgroundTint="#FFFFFF"
-                            android:gravity="center"
-                            android:text="🧠"
-                            android:textSize="17sp" />
+                            android:padding="7dp"
+                            android:src="@drawable/ic_brain_outline"
+                            app:tint="#1D4ED8" />
 
                         <TextView
                             android:layout_width="match_parent"
@@ -232,14 +232,14 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
-                        <TextView
+                        <ImageView
                             android:layout_width="34dp"
                             android:layout_height="34dp"
                             android:background="@drawable/bg_circle_light_blue"
                             android:backgroundTint="#FFFFFF"
-                            android:gravity="center"
-                            android:text="📝"
-                            android:textSize="17sp" />
+                            android:padding="7dp"
+                            android:src="@drawable/ic_edit_outline"
+                            app:tint="#B45309" />
 
                         <TextView
                             android:layout_width="match_parent"
@@ -360,13 +360,13 @@
                     android:orientation="horizontal"
                     android:padding="16dp">
 
-                    <TextView
+                    <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
                         android:background="@drawable/bg_pill_soft_blue"
-                        android:gravity="center"
-                        android:text="🎧"
-                        android:textSize="20sp" />
+                        android:padding="10dp"
+                        android:src="@drawable/ic_headphones_outline"
+                        app:tint="#2563EB" />
 
                     <LinearLayout
                         android:layout_width="0dp"

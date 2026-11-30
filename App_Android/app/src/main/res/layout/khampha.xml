@@ -151,7 +151,7 @@
                             android:focusable="true"
                             android:gravity="center"
                             android:paddingHorizontal="10dp"
-                            android:text="🐢 0.7x"
+                            android:text="0.7x"
                             android:textColor="#D97706"
                             android:textSize="12sp"
                             android:textStyle="bold" />

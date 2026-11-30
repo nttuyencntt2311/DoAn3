@@ -1156,6 +1156,97 @@ exports.getCustomQuizCategories = async (req, res) => {
 // 🚀 TÍNH NĂNG 4: SỔ TAY TIÊN TRI (PREDICTIVE FLASHCARDS - ROCK SOLID VERSION)
 // =====================================================================================
 
+
+// =========================================================
+// TỰ ĐỘNG DỊCH NGHĨA TIẾNG VIỆT + IPA & LƯU VĨNH VIỄN VÀO MONGODB
+// =========================================================
+async function autoEnrichVocabInMongo(wordDetail, fallbackWordText) {
+  try {
+    const rawWord = (wordDetail?.word || fallbackWordText || "").trim();
+    if (!rawWord || rawWord === "Unknown") return wordDetail;
+
+    const currentMeaning = (wordDetail?.meaning || "").trim();
+    const needsMeaning =
+      !currentMeaning ||
+      currentMeaning.toLowerCase() === "từ vựng mới" ||
+      currentMeaning === "Cần ôn tập gấp" ||
+      currentMeaning.startsWith("Thuật ngữ:") ||
+      currentMeaning.startsWith("Nhấn loa");
+    const needsPhonetic = !(wordDetail?.phonetic || "").trim();
+
+    if (!needsMeaning && !needsPhonetic) return wordDetail;
+
+    let translatedMeaning = currentMeaning;
+    let fetchedPhonetic = (wordDetail?.phonetic || "").trim();
+
+    if (needsMeaning) {
+      try {
+        const transUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(rawWord)}`;
+        const res = await axios.get(transUrl, {
+          timeout: 3500,
+          headers: { "User-Agent": "Mozilla/5.0" },
+        });
+        const segs = Array.isArray(res.data?.[0]) ? res.data[0] : [];
+        const combined = segs.map((s) => (Array.isArray(s) ? s[0] || "" : "")).join("").trim();
+        if (combined) {
+          translatedMeaning = combined.charAt(0).toUpperCase() + combined.slice(1);
+        }
+      } catch (e) {
+        console.warn(`⚠️ Không dịch được '${rawWord}':`, e.message);
+      }
+    }
+
+    if (needsPhonetic) {
+      try {
+        const firstToken = rawWord.split(/\s+/)[0];
+        if (firstToken) {
+          const dictRes = await axios.get(
+            `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(firstToken.toLowerCase())}`,
+            { timeout: 3000 }
+          );
+          const entry = Array.isArray(dictRes.data) ? dictRes.data[0] : null;
+          if (entry) {
+            fetchedPhonetic =
+              entry.phonetic ||
+              (Array.isArray(entry.phonetics) ? (entry.phonetics.find((p) => p?.text)?.text || "") : "");
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (wordDetail) {
+      let dirty = false;
+      if (needsMeaning && translatedMeaning && translatedMeaning !== currentMeaning) {
+        wordDetail.meaning = translatedMeaning;
+        dirty = true;
+      }
+      if (needsPhonetic && fetchedPhonetic) {
+        wordDetail.phonetic = fetchedPhonetic;
+        dirty = true;
+      }
+      if (dirty) {
+        await wordDetail.save();
+        console.log(`✅ Đã tự động cập nhật MongoDB: ${rawWord} -> ${wordDetail.meaning} (${wordDetail.phonetic})`);
+      }
+      return wordDetail;
+    } else if (translatedMeaning && translatedMeaning !== "Từ vựng mới") {
+      const created = new Vocabulary({
+        word: rawWord,
+        meaning: translatedMeaning,
+        phonetic: fetchedPhonetic,
+        category: "Ôn tập AI",
+        proficiency: 0,
+      });
+      await created.save();
+      console.log(`✅ Đã tạo mới từ vựng trong MongoDB: ${rawWord} -> ${translatedMeaning}`);
+      return created;
+    }
+  } catch (err) {
+    console.warn("⚠️ Lỗi autoEnrichVocabInMongo:", err.message);
+  }
+  return wordDetail;
+}
+
 exports.getPredictiveFlashcards = async (req, res) => {
   try {
     const userId = req.user && req.user.userId ? req.user.userId : req.body.userId;
@@ -1210,6 +1301,9 @@ exports.getPredictiveFlashcards = async (req, res) => {
         } catch (e) {
           console.error("Bỏ qua lỗi tìm kiếm từ:", e.message);
         }
+
+        // Tự động dịch nghĩa tiếng Việt + lấy IPA và lưu vĩnh viễn vào MongoDB nếu từ đang thiếu nghĩa
+        wordDetail = await autoEnrichVocabInMongo(wordDetail, item.word || (typeof item.wordId === "string" && item.wordId.length !== 24 ? item.wordId : ""));
 
         const proficiency = item.proficiency || 0;
         const mistakeCount = item.mistakeCount || 0;

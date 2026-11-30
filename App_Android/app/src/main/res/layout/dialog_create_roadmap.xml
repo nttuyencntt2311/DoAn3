@@ -26,7 +26,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Khởi tạo Lộ trình AI 🚀"
+            android:text="Khởi tạo Lộ trình AI"
             android:textAlignment="center"
             android:textColor="#0F172A"
             android:textSize="20sp"
@@ -62,7 +62,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🧠 Hồ sơ XAI đầu vào (tự động đồng bộ)"
+                    android:text="Hồ sơ XAI đầu vào (tự động đồng bộ)"
                     android:textColor="#1E3A8A"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
@@ -187,7 +187,7 @@
                     android:focusable="true"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    android:text="🔥 Vá từ dễ quên XAI"
+                    android:text="Vá từ dễ quên XAI"
                     android:textColor="#2563EB"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -201,7 +201,7 @@
                     android:focusable="true"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    android:text="💼 Phỏng vấn IT"
+                    android:text="Phỏng vấn IT"
                     android:textColor="#B45309"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -215,7 +215,7 @@
                     android:focusable="true"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
-                    android:text="🎯 IELTS 7.0+"
+                    android:text="IELTS 7.0+"
                     android:textColor="#4F46E5"
                     android:textSize="12sp"
                     android:textStyle="bold" />

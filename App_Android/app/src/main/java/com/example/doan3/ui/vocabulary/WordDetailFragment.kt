@@ -274,15 +274,15 @@ class WordDetailFragment : Fragment(), TextToSpeech.OnInitListener {
         when {
             score >= 80 -> {
                 tvPronunciationResult?.setTextColor(Color.parseColor("#047857"))
-                tvPronunciationResult?.text = "🎯 Chuẩn $score%! Bạn đọc: '$spoken' — Phát âm rất rõ!"
+                tvPronunciationResult?.text = "Chuẩn $score%! Bạn đọc: '$spoken' — Phát âm rất rõ!"
             }
             score >= 50 -> {
                 tvPronunciationResult?.setTextColor(Color.parseColor("#B45309"))
-                tvPronunciationResult?.text = "👍 Đạt $score% — Bạn đọc: '$spoken'. Nghe lại loa và thử thêm lần nữa nhé!"
+                tvPronunciationResult?.text = "Đạt $score% — Bạn đọc: '$spoken'. Nghe lại loa và thử thêm lần nữa nhé!"
             }
             else -> {
                 tvPronunciationResult?.setTextColor(Color.parseColor("#DC2626"))
-                tvPronunciationResult?.text = "🔄 Chưa khớp ($score%) — Máy nghe được: '$spoken'. Hãy thử đọc chậm lại từ '$wordTextToSpeak'."
+                tvPronunciationResult?.text = "Chưa khớp ($score%) — Máy nghe được: '$spoken'. Hãy thử đọc chậm lại từ '$wordTextToSpeak'."
             }
         }
     }

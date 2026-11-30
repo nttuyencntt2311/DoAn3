@@ -2,6 +2,9 @@ package com.example.doan3.ui.home
 
 import android.app.Dialog
 import android.content.Context
+import android.view.Window
+import android.graphics.drawable.ColorDrawable
+import android.content.SharedPreferences
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -209,29 +212,232 @@ class HomeFragment : Fragment() {
 
         binding.progressDailyGoal.progress = pct
         if (doneMins >= goalMins) {
-            binding.tvDailyGoalLabel.text = "🎉 Hoàn thành mục tiêu hôm nay!"
+            binding.tvDailyGoalLabel.text = "Hoàn thành mục tiêu hôm nay!"
             binding.tvDailyGoalValue.text = "$doneMins / $goalMins phút ✓"
             binding.tvDailyGoalValue.setTextColor(Color.parseColor("#059669"))
         } else {
-            binding.tvDailyGoalLabel.text = "🎯 Mục tiêu hôm nay"
+            binding.tvDailyGoalLabel.text = "Mục tiêu hôm nay"
             binding.tvDailyGoalValue.text = "$doneMins / $goalMins phút ▾"
             binding.tvDailyGoalValue.setTextColor(Color.parseColor("#2563EB"))
         }
 
         binding.layoutDailyGoal.setOnClickListener {
-            val options = arrayOf("5 phút / ngày (Nhẹ nhàng)", "10 phút / ngày (Tiêu chuẩn)", "15 phút / ngày (Tăng tốc)", "30 phút / ngày (Chuyên sâu)")
-            val values = intArrayOf(5, 10, 15, 30)
-            val checkedIdx = values.indexOf(goalMins).coerceAtLeast(1)
-            AlertDialog.Builder(ctx)
-                .setTitle("Chỉnh mục tiêu học mỗi ngày 🎯")
-                .setSingleChoiceItems(options, checkedIdx) { dialog, which ->
-                    prefs.edit().putInt("DAILY_GOAL_MINUTES", values[which]).apply()
-                    renderDailyGoalCard()
-                    dialog.dismiss()
-                }
-                .setNegativeButton("Đóng", null)
-                .show()
+            showDailyGoalDialog(ctx, prefs, goalMins)
         }
+    }
+
+    private fun showDailyGoalDialog(ctx: Context, prefs: SharedPreferences, currentGoal: Int) {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).roundToInt()
+
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(24).toFloat()
+            }
+        }
+
+        // Header: icon tròn xanh nhạt + tiêu đề + phụ đề
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+        val iconBox = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_clock)
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EFF6FF"))
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        header.addView(iconBox)
+
+        val titleCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(ctx).apply {
+            text = "Mục tiêu học mỗi ngày"
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+        titleCol.addView(TextView(ctx).apply {
+            text = "Chọn nhịp học phù hợp để giữ chuỗi Streak"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(0, dp(2), 0, 0)
+        })
+        header.addView(titleCol)
+        card.addView(header)
+
+        // 4 thẻ chọn mục tiêu đồng bộ LexiVT
+        data class GoalOption(val minutes: Int, val title: String, val subtitle: String, val badge: String? = null)
+        val options = listOf(
+            GoalOption(5, "5 phút / ngày", "Nhẹ nhàng • Duy trì thói quen"),
+            GoalOption(10, "10 phút / ngày", "Tiêu chuẩn • Hiệu quả ổn định", "Khuyên dùng"),
+            GoalOption(15, "15 phút / ngày", "Tăng tốc • Cải thiện nhanh"),
+            GoalOption(30, "30 phút / ngày", "Chuyên sâu • Bứt phá từ vựng")
+        )
+
+        var selectedMinutes = if (options.any { it.minutes == currentGoal }) currentGoal else 10
+        val optionRows = mutableListOf<Triple<Int, LinearLayout, TextView>>()
+
+        fun refreshSelectionUI() {
+            optionRows.forEach { (mins, rowView, checkView) ->
+                val active = mins == selectedMinutes
+                rowView.background = GradientDrawable().apply {
+                    setColor(Color.parseColor(if (active) "#EFF6FF" else "#FFFFFF"))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(if (active) 2 else 1), Color.parseColor(if (active) "#2563EB" else "#E2E8F0"))
+                }
+                checkView.text = if (active) "✓" else ""
+                checkView.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (active) {
+                        setColor(Color.parseColor("#2563EB"))
+                    } else {
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(2), Color.parseColor("#CBD5E1"))
+                    }
+                }
+            }
+        }
+
+        options.forEach { opt ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+            }
+
+            val textCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val titleLine = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleLine.addView(TextView(ctx).apply {
+                text = opt.title
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#0F172A"))
+            })
+            if (opt.badge != null) {
+                titleLine.addView(TextView(ctx).apply {
+                    text = opt.badge
+                    textSize = 10.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#2563EB"))
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = dp(8) }
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#DBEAFE"))
+                        cornerRadius = dp(10).toFloat()
+                    }
+                })
+            }
+            textCol.addView(titleLine)
+
+            textCol.addView(TextView(ctx).apply {
+                text = opt.subtitle
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#64748B"))
+                setPadding(0, dp(2), 0, 0)
+            })
+            row.addView(textCol)
+
+            val checkCircle = TextView(ctx).apply {
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(10) }
+            }
+            row.addView(checkCircle)
+
+            row.setOnClickListener {
+                selectedMinutes = opt.minutes
+                refreshSelectionUI()
+            }
+
+            optionRows.add(Triple(opt.minutes, row, checkCircle))
+            card.addView(row)
+        }
+        refreshSelectionUI()
+
+        // Hàng nút Đóng & Lưu mục tiêu
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+
+        val btnCancel = TextView(ctx).apply {
+            text = "Đóng"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#475569"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F1F5F9"))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+
+        val btnSave = TextView(ctx).apply {
+            text = "Lưu mục tiêu"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.4f)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#2563EB"))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener {
+                prefs.edit().putInt("DAILY_GOAL_MINUTES", selectedMinutes).apply()
+                renderDailyGoalCard()
+                Toast.makeText(ctx, "Đã đặt mục tiêu $selectedMinutes phút / ngày", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnSave)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        val widthPx = (resources.displayMetrics.widthPixels * 0.90f).roundToInt()
+        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     private fun checkPredictiveFlashcards() {
@@ -367,7 +573,7 @@ class HomeFragment : Fragment() {
         rootLayout.addView(handle)
 
         val tvTitle = TextView(ctx).apply {
-            text = "🧠 Sổ tay Tiên tri XAI (${flashcards.size} từ)"
+            text = "Sổ tay Tiên tri XAI (${flashcards.size} từ)"
             textSize = 18f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#0F172A"))
@@ -376,7 +582,7 @@ class HomeFragment : Fragment() {
         rootLayout.addView(tvTitle)
 
         val tvSub = TextView(ctx).apply {
-            text = "Phân tích trực quan các yếu tố SHAP & đường cong quên Ebbinghaus"
+            text = "Các từ vựng AI gợi ý ôn lại sớm để ghi nhớ lâu hơn"
             textSize = 12.5f
             setTextColor(Color.parseColor("#64748B"))
             gravity = Gravity.CENTER
@@ -433,7 +639,7 @@ class HomeFragment : Fragment() {
             val riskBgColor = if (forgetRisk >= 50) "#FEE2E2" else "#FEF3C7"
             val riskTextColor = if (forgetRisk >= 50) "#DC2626" else "#D97706"
             val tvBadge = TextView(ctx).apply {
-                text = "Quên $forgetRisk%"
+                text = if (forgetRisk >= 50) "Ôn gấp • $forgetRisk%" else "Nên ôn • $forgetRisk%"
                 textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor(riskTextColor))
@@ -455,21 +661,29 @@ class HomeFragment : Fragment() {
             }
             itemBox.addView(tvMeaning)
 
-            // 3 Thanh trực quan XAI (SHAP + Ebbinghaus)
-            addShapMiniBar(itemBox, "⚠️ Nguy cơ quên tổng hợp (XGBoost)", forgetRisk, if (forgetRisk >= 50) "#DC2626" else "#D97706")
-            addShapMiniBar(itemBox, "⏱️ Tác động thời gian chưa ôn (Ebbinghaus)", decayImpact, "#EA580C")
-            addShapMiniBar(itemBox, "✅ Độ bền trí nhớ còn lại", retentionPct, "#059669")
-
-            val reason = card.xai_reason
-            if (!reason.isNullOrBlank()) {
-                val tvReason = TextView(ctx).apply {
-                    text = "💡 $reason"
-                    textSize = 12f
-                    setTextColor(Color.parseColor("#475569"))
-                    setPadding(0, 8.dp(), 0, 0)
-                }
-                itemBox.addView(tvReason)
+            // 1 thanh trực quan duy nhất, dễ hiểu cho người học phổ thông
+            val barColor = when {
+                retentionPct >= 70 -> "#059669"
+                retentionPct >= 45 -> "#D97706"
+                else -> "#DC2626"
             }
+            addShapMiniBar(itemBox, "Mức độ ghi nhớ hiện tại", retentionPct, barColor)
+
+            val rawReason = card.xai_reason?.trim().orEmpty()
+            val friendlyReason = if (rawReason.contains("vì ", ignoreCase = true)) {
+                "Lý do: " + rawReason.substringAfter("vì ").replaceFirstChar { it.uppercase() }
+            } else if (rawReason.isNotBlank()) {
+                rawReason
+            } else {
+                "Nên ôn lại sớm để duy trì trí nhớ dài hạn."
+            }
+            val tvReason = TextView(ctx).apply {
+                text = friendlyReason
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#475569"))
+                setPadding(0, 8.dp(), 0, 0)
+            }
+            itemBox.addView(tvReason)
 
             listContainer.addView(itemBox)
         }
@@ -506,7 +720,7 @@ class HomeFragment : Fragment() {
         }
 
         val btnQuickQuiz = MaterialButton(ctx).apply {
-            text = "Quiz nhanh ⚡"
+            text = "Quiz nhanh"
             isAllCaps = false
             textSize = 14f
             setTypeface(null, Typeface.BOLD)

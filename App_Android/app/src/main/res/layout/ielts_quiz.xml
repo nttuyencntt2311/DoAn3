@@ -149,7 +149,7 @@
                 android:textStyle="bold"
                 android:gravity="center"
                 android:visibility="gone"
-                tools:text="🔥 THỬ THÁCH XAI..." />
+                tools:text="THỬ THÁCH XAI..." />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardAiTutor"
@@ -171,7 +171,7 @@
                     android:textColor="#1D4ED8"
                     android:textSize="14sp"
                     android:lineSpacingExtra="3dp"
-                    tools:text="🤖 Gợi ý từ AI..." />
+                    tools:text="Gợi ý từ AI..." />
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
@@ -403,7 +403,7 @@
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_button_outline"
             android:gravity="center"
-            android:text="💡 Gợi ý AI"
+            android:text="Gợi ý AI"
             android:textColor="#2563EB"
             android:textSize="14sp"
             android:textStyle="bold"/>

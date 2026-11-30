@@ -351,8 +351,10 @@ router.post("/submit", verifyToken, async (req, res) => {
 
     // Sinh lời khuyên sư phạm có kiểm soát từ số liệu SHAP + Counterfactual (SHAP-to-Text)
     try {
+      const actualPct = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : null;
       aiReport.pedagogical_feedback = await aiService.generateGroundedXaiFeedback({
         predictedAccuracy: aiReport.predicted_accuracy,
+        actualScorePct: actualPct,
         detailedShap: aiReport.xai_explanation?.detailed_shap || [],
         counterfactualSummary: aiReport.counterfactual?.summary_vi || "",
         wrongWords: wrongWords || [],

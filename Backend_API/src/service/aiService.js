@@ -203,6 +203,7 @@ BẮT BUỘC trả về ĐÚNG định dạng JSON dưới đây, không kèm te
 // ==========================================
 exports.generateGroundedXaiFeedback = async ({
     predictedAccuracy,
+    actualScorePct = null,
     detailedShap = [],
     counterfactualSummary = "",
     wrongWords = []
@@ -219,16 +220,21 @@ exports.generateGroundedXaiFeedback = async ({
         return fallbackText;
     }
 
+    const actualLine = actualScorePct !== null && actualScorePct !== undefined
+        ? `- Điểm thực tế bài vừa làm: ${actualScorePct}%`
+        : "";
     const prompt = `
-Bạn là gia sư tiếng Anh giải thích kết quả phân tích XAI (SHAP) cho học viên Việt Nam.
+Bạn là gia sư tiếng Anh thân thiện giải thích kết quả phân tích học tập cho học viên trưởng thành ở Việt Nam.
+QUY TẮC XƯNG HÔ BẮT BUỘC: Luôn gọi học viên là "bạn" (tuyệt đối KHÔNG gọi là "con", "em" hay "bé").
 CHỈ ĐƯỢC DỰA TRÊN SỐ LIỆU THỰC TẾ DƯỚI ĐÂY (tuyệt đối không bịa thêm chỉ số khác):
-- Xác suất làm đúng dự kiến: ${predictedAccuracy}%
-- Chi tiết đóng góp SHAP (dương = giúp làm đúng, âm = kéo điểm xuống):
-${topShap || "- Không có chi tiết SHAP"}
-- Gợi ý phản thực (What-If): ${counterfactualSummary || "Không có"}
+${actualLine}
+- Xác suất mô hình dự báo trước dựa trên lịch sử: ${predictedAccuracy}%
+- Chi tiết các yếu tố ảnh hưởng (dương = hỗ trợ tốt, âm = cần lưu ý):
+${topShap || "- Không có chi tiết"}
+- Gợi ý cải thiện: ${counterfactualSummary || "Không có"}
 - Từ vựng vừa làm sai: ${(wrongWords || []).join(", ") || "Không có"}
 
-Hãy viết ĐÚNG 2-3 câu tiếng Việt tự nhiên, ấm áp, dễ hiểu (không dùng thuật ngữ kỹ thuật như 'SHAP' hay tên biến tiếng Anh) giải thích lý do kết quả và 1 hành động cụ thể nên làm ngay. Không chào hỏi rườm rà.
+Hãy viết ĐÚNG 2-3 câu tiếng Việt tự nhiên, khích lệ, dễ hiểu (không dùng thuật ngữ kỹ thuật như 'SHAP' hay tên biến tiếng Anh). Nếu điểm thực tế cao hơn mức mô hình dự báo trước (ví dụ đạt 80-100%), hãy khen ngợi học viên đã vượt kỳ vọng rồi mới nhắc nhẹ yếu tố cần duy trì hoặc cải thiện. Không chào hỏi rườm rà.
 `;
 
     try {

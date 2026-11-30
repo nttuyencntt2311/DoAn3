@@ -43,7 +43,7 @@ class ThongTinCaNhanActivity : AppCompatActivity() {
         imgAvatar?.setOnClickListener {
             AvatarHelper.showAvatarPickerDialog(this) {
                 AvatarHelper.applyAvatarToImageView(this, imgAvatar)
-                Toast.makeText(this, "Đã cập nhật Avatar mới ✨", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Đã cập nhật Avatar mới", Toast.LENGTH_SHORT).show()
             }
         }
         tvUserId = findViewById(R.id.tvUserId)

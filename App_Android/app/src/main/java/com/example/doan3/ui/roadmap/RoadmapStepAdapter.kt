@@ -15,7 +15,7 @@ class RoadmapStepAdapter : RecyclerView.Adapter<RoadmapStepAdapter.StepViewHolde
     // 1. Sửa lại khai báo biến và hàm setOnContinueClickListener
     private var onContinueClickListener: ((RoadmapStep, Int) -> Unit)? = null
 
-    // 🚀 ĐÃ THÊM HÀM NÀY ĐỂ FRAGMENT CÓ THỂ GỌI ĐƯỢC
+    // ĐÃ THÊM HÀM NÀY ĐỂ FRAGMENT CÓ THỂ GỌI ĐƯỢC
     fun setOnContinueClickListener(listener: (RoadmapStep, Int) -> Unit) {
         this.onContinueClickListener = listener
     }
@@ -58,7 +58,7 @@ class RoadmapStepAdapter : RecyclerView.Adapter<RoadmapStepAdapter.StepViewHolde
         fun bind(step: RoadmapStep) {
             binding.tvStepTitle.text = step.title
             binding.tvStepDesc.text = if (!step.xaiReason.isNullOrBlank()) {
-                "${step.description}\n\n🧠 Vì sao AI gợi ý chặng này: ${step.xaiReason}"
+                "${step.description}\n\nVì sao AI gợi ý chặng này: ${step.xaiReason}"
             } else {
                 step.description
             }

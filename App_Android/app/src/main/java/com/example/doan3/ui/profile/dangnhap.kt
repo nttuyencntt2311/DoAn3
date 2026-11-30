@@ -325,7 +325,7 @@ class dangnhap : AppCompatActivity() {
         container.addView(edtNewPass)
 
         AlertDialog.Builder(this)
-            .setTitle("Đặt lại mật khẩu 🔐")
+            .setTitle("Đặt lại mật khẩu")
             .setMessage(infoMsg)
             .setView(container)
             .setPositiveButton("Xác nhận đổi") { _, _ ->

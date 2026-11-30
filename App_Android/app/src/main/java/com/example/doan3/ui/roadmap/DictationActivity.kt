@@ -182,10 +182,10 @@ class DictationActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             SoundHapticHelper.playWrong(btnCheck)
             tvFeedback.setTextColor(Color.parseColor("#DC2626"))
             tvFeedback.setBackgroundColor(Color.parseColor("#FEF2F2"))
-            tvFeedback.text = "❌ Chưa đúng! Đáp án chuẩn: '${item.word}'"
+            tvFeedback.text = "Chưa đúng! Đáp án chuẩn: '${item.word}'"
         }
 
-        btnCheck.text = if (currentIndex == words.lastIndex) "Xem tổng kết 🏆" else "Từ tiếp theo ➝"
+        btnCheck.text = if (currentIndex == words.lastIndex) "Xem tổng kết" else "Từ tiếp theo"
     }
 
     private fun nextWord() {

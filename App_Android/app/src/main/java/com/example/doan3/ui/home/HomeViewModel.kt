@@ -89,7 +89,7 @@ class HomeViewModel : ViewModel() {
                         _nextLessonXp.value = "+$xpReward XP • Tiến độ ${nextStep.currentProgress}/$maxP bài"
                     } else if (steps.isNotEmpty()) {
                         _hasRoadmapStep.value = true
-                        _nextLessonName.value = "🎉 Đã hoàn thành toàn bộ lộ trình!"
+                        _nextLessonName.value = "Đã hoàn thành toàn bộ lộ trình!"
                         _nextLessonXp.value = "Nhấn để tạo lộ trình nâng cao mới"
                     }
                 }

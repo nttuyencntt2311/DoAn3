@@ -83,7 +83,7 @@ class VocabularyViewModel(application: Application) : AndroidViewModel(applicati
                 val cached = loadOfflineCache()
                 if (cached.isNotEmpty()) {
                     _vocabularyList.value = cached
-                    _errorMessage.value = "Không có mạng — đang hiển thị ${cached.size} từ đã lưu offline ✈️"
+                    _errorMessage.value = "Không có mạng — đang hiển thị ${cached.size} từ đã lưu offline"
                 } else {
                     _errorMessage.value = "Không kết nối được server: ${t.message}"
                 }

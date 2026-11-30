@@ -2,6 +2,8 @@ package com.example.doan3.ui.roadmap
 
 import android.content.Intent
 import android.graphics.Color
+import android.widget.ImageView
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -48,9 +50,9 @@ class QuizSummaryActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val accuracy = ((score.toDouble() / total) * 100).roundToInt()
 
         findViewById<TextView>(R.id.tvSummaryHeadline).text = when {
-            accuracy >= 85 -> "Xuất sắc quá! 🎉"
-            accuracy >= 60 -> "Làm tốt lắm! 💪"
-            else -> "Cố lên nhé! 🌱"
+            accuracy >= 85 -> "Xuất sắc quá!"
+            accuracy >= 60 -> "Làm tốt lắm!"
+            else -> "Cố lên nhé!"
         }
         findViewById<TextView>(R.id.tvSummarySubtitle).text = stepTitle
         findViewById<TextView>(R.id.tvSummaryScore).text = "$score / $total"
@@ -69,7 +71,7 @@ class QuizSummaryActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (uniqueWrongWords.isNotEmpty()) {
             findViewById<TextView>(R.id.tvWrongSectionTitle).visibility = View.VISIBLE
             btnReviewWrong.visibility = View.VISIBLE
-            btnReviewWrong.text = "Ôn lại ${uniqueWrongWords.size} từ vừa sai 🔥"
+            btnReviewWrong.text = "Ôn lại ${uniqueWrongWords.size} từ vừa sai"
 
             renderWrongWordCards(container, uniqueWrongWords, emptyMap())
 
@@ -153,7 +155,7 @@ class QuizSummaryActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
 
             val speakBtn = TextView(this).apply {
-                text = "🔊"
+                text = ""
                 textSize = 18f
                 gravity = Gravity.CENTER
                 setPadding(10.dp(), 6.dp(), 10.dp(), 6.dp())

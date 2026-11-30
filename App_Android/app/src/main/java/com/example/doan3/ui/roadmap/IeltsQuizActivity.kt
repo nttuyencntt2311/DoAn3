@@ -244,10 +244,10 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val currentQuestion = quizList[currentQuestionIndex]
                 if (currentQuestion.ai_advice != null) {
                     binding.cardAiTutor.visibility = View.VISIBLE
-                    binding.tvAiTutorMessage.text = "🤖 AI phân tích: ${currentQuestion.ai_advice}"
+                    binding.tvAiTutorMessage.text = "AI phân tích: ${currentQuestion.ai_advice}"
                 } else {
                     binding.tvExplanation.visibility = View.VISIBLE
-                    binding.tvExplanation.text = "💡 Dịch nghĩa: ${currentQuestion.hint}"
+                    binding.tvExplanation.text = "Dịch nghĩa: ${currentQuestion.hint}"
                     binding.tvExplanation.setTextColor(Color.parseColor("#D97706"))
                     binding.tvExplanation.setBackgroundColor(Color.parseColor("#FEF3C7"))
                 }
@@ -443,7 +443,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         if (currentQuiz.ai_advice != null) {
             binding.cardAiTutor.visibility = View.VISIBLE
-            binding.tvAiTutorMessage.text = "🤖 ${currentQuiz.ai_advice}"
+            binding.tvAiTutorMessage.text = "${currentQuiz.ai_advice}"
         }
 
         speakOut(currentQuiz.pronounceText)
@@ -480,7 +480,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             binding.cardAiTutor.setCardBackgroundColor(Color.parseColor("#FEF3C7"))
             binding.tvAiTutorMessage.setTextColor(Color.parseColor("#D97706"))
 
-            Toast.makeText(this, "⚠️ AI phát hiện bạn đang vội!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "AI phát hiện bạn đang vội!", Toast.LENGTH_SHORT).show()
 
             selectedOptionIndex = -1
             resetOptionsUI()
@@ -509,9 +509,9 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 binding.cardAiTutor.setCardBackgroundColor(Color.parseColor("#FFFBEB"))
                 binding.tvAiTutorMessage.setTextColor(Color.parseColor("#B45309"))
                 binding.tvAiTutorMessage.text = if (isCorrect) {
-                    "⚡ XAI Live: Phản xạ siêu nhanh (${secSpent}s) và chính xác! Bạn đã ghi nhớ rất chắc từ này."
+                    "XAI Live: Phản xạ siêu nhanh (${secSpent}s) và chính xác! Bạn đã ghi nhớ rất chắc từ này."
                 } else {
-                    "⚡ XAI Live: Bạn chọn khá vội (${secSpent}s) — dấu hiệu đoán nhanh. Đã đánh dấu từ này để ôn lại sớm!"
+                    "XAI Live: Bạn chọn khá vội (${secSpent}s) — dấu hiệu đoán nhanh. Đã đánh dấu từ này để ôn lại sớm!"
                 }
             }
             timeSpent > 25000L -> {
@@ -519,7 +519,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 binding.cardAiTutor.setCardBackgroundColor(Color.parseColor("#EFF6FF"))
                 binding.tvAiTutorMessage.setTextColor(Color.parseColor("#1D4ED8"))
                 binding.tvAiTutorMessage.text =
-                    "⏱️ XAI Live: Bạn suy nghĩ ${secSpent}s ở câu này (dấu hiệu còn do dự) ➝ ưu tiên đưa vào Sổ tay Tiên tri để củng cố phản xạ."
+                    "⏱️ XAI Live: Bạn suy nghĩ ${secSpent}s ở câu này (dấu hiệu còn do dự) ưu tiên đưa vào Sổ tay Tiên tri để củng cố phản xạ."
             }
         }
         if (isCorrect) {
@@ -552,7 +552,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             binding.btnNopBai.setBackgroundColor(Color.parseColor("#16A34A"))
 
             if (currentQuiz.is_high_risk) {
-                Toast.makeText(this, "🔥 Kẻ Phá Vỡ Giới Hạn! Nhận x$safeMultiplier XP", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Kẻ Phá Vỡ Giới Hạn! Nhận x$safeMultiplier XP", Toast.LENGTH_SHORT).show()
             }
         } else {
             if (!wrongWordsList.contains(currentQuiz.correctAnswer)) {
@@ -743,9 +743,9 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val isGood = accuracyPct >= 60
             val colorStr = if (isGood) "#059669" else "#D97706"
             val status = when {
-                accuracyPct >= 80 -> "Xuất sắc 🚀"
-                accuracyPct >= 50 -> "Đạt yêu cầu 👍"
-                else -> "Cần ôn thêm một chút 🌱"
+                accuracyPct >= 80 -> "Xuất sắc"
+                accuracyPct >= 50 -> "Đạt yêu cầu"
+                else -> "Cần ôn thêm một chút"
             }
             text = "Kết quả: $score / ${quizList.size} câu đúng ($accuracyPct%) • $status"
             textSize = 15.5f
@@ -760,9 +760,9 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (isRoadmapQuiz) {
             val stepBanner = TextView(this).apply {
                 text = if (passedStep) {
-                    "🎉 Chúc mừng! Bạn đã hoàn thành chặng này và mở khóa chặng tiếp theo."
+                    "Chúc mừng! Bạn đã hoàn thành chặng này và mở khóa chặng tiếp theo."
                 } else {
-                    "📌 Bạn cần đạt tối thiểu 50% số câu đúng để hoàn thành và mở khóa chặng tiếp theo. Ôn từ sai rồi thử lại nhé!"
+                    "Bạn cần đạt tối thiểu 50% số câu đúng để hoàn thành và mở khóa chặng tiếp theo. Ôn từ sai rồi thử lại nhé!"
                 }
                 textSize = 13f
                 setTypeface(null, android.graphics.Typeface.BOLD)
@@ -785,7 +785,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val pedFeedback = aiReport.pedagogicalFeedback
         if (!pedFeedback.isNullOrBlank()) {
             val fbBox = TextView(this).apply {
-                text = "🎓 Nhận xét từ gia sư AI: $pedFeedback"
+                text = "Nhận xét từ gia sư AI: $pedFeedback"
                 textSize = 14f
                 setTextColor(Color.parseColor("#065F46"))
                 background = android.graphics.drawable.GradientDrawable().apply {
@@ -805,7 +805,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val cfSummary = aiReport.counterfactual?.summaryVi
         if (!cfSummary.isNullOrBlank()) {
             val cfBox = TextView(this).apply {
-                text = "💡 Gợi ý cải thiện ngay: $cfSummary"
+                text = "Gợi ý cải thiện ngay: $cfSummary"
                 textSize = 13.5f
                 setTextColor(Color.parseColor("#1E3A8A"))
                 background = android.graphics.drawable.GradientDrawable().apply {
@@ -825,7 +825,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val detailedShap = aiReport.xaiExplanation.detailedShap
         if (!detailedShap.isNullOrEmpty()) {
             val summaryTitle = TextView(this).apply {
-                text = "✨ Tóm tắt thói quen làm bài của bạn"
+                text = "Tóm tắt thói quen làm bài của bạn"
                 textSize = 14.5f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(Color.parseColor("#0F172A"))
@@ -850,7 +850,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     ).apply { bottomMargin = 6.dp() }
                 }
                 val txt = TextView(this).apply {
-                    text = "${if (isPositive) "✅" else "⚠️"} $friendlyLabel"
+                    text = friendlyLabel
                     textSize = 13f
                     setTextColor(Color.parseColor("#334155"))
                     layoutParams = android.widget.LinearLayout.LayoutParams(
@@ -870,7 +870,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
             if (wrongWordsList.isNotEmpty()) {
                 val wrongTv = TextView(this).apply {
-                    text = "📌 Từ vựng cần ôn lại (${wrongWordsList.distinct().size} từ): ${wrongWordsList.distinct().joinToString(", ")}"
+                    text = "Từ vựng cần ôn lại (${wrongWordsList.distinct().size} từ): ${wrongWordsList.distinct().joinToString(", ")}"
                     textSize = 13f
                     setTextColor(Color.parseColor("#B91C1C"))
                     setPadding(4.dp(), 4.dp(), 4.dp(), 8.dp())
@@ -891,7 +891,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
 
             val toggleShapBtn = TextView(this).apply {
-                text = "🔬 Xem phân tích kỹ thuật SHAP (${aiReport.predictedAccuracy}% dự kiến) ▾"
+                text = "Xem phân tích kỹ thuật SHAP (${aiReport.predictedAccuracy}% dự kiến) ▾"
                 textSize = 13f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(Color.parseColor("#2563EB"))
@@ -900,10 +900,10 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setOnClickListener {
                     if (shapDetailsContainer.visibility == View.GONE) {
                         shapDetailsContainer.visibility = View.VISIBLE
-                        text = "🔬 Ẩn phân tích kỹ thuật SHAP ▴"
+                        text = "Ẩn phân tích kỹ thuật SHAP ▴"
                     } else {
                         shapDetailsContainer.visibility = View.GONE
-                        text = "🔬 Xem phân tích kỹ thuật SHAP (${aiReport.predictedAccuracy}% dự kiến) ▾"
+                        text = "Xem phân tích kỹ thuật SHAP (${aiReport.predictedAccuracy}% dự kiến) ▾"
                     }
                 }
             }
@@ -973,7 +973,7 @@ class IeltsQuizActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 bottomSheet.dismiss()
                 val fb = listOfNotNull(aiReport.pedagogicalFeedback, aiReport.counterfactual?.summaryVi)
                     .filter { it.isNotBlank() }
-                    .joinToString(" ")
+                    .joinToString("")
                 openQuizSummary(finalXp, fb)
             }
         }

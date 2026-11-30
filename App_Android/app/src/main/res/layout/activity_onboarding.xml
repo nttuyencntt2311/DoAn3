@@ -99,7 +99,7 @@
                     android:id="@+id/tvOpt1Title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🎯 Luyện thi IELTS"
+                    android:text="Luyện thi IELTS"
                     android:textColor="#0F172A"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -135,7 +135,7 @@
                     android:id="@+id/tvOpt2Title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💼 Tiếng Anh công việc"
+                    android:text="Tiếng Anh công việc"
                     android:textColor="#0F172A"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -170,7 +170,7 @@
                     android:id="@+id/tvOpt3Title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🗣️ Giao tiếp &amp; Du lịch"
+                    android:text="Giao tiếp &amp; Du lịch"
                     android:textColor="#0F172A"
                     android:textSize="16sp"
                     android:textStyle="bold" />

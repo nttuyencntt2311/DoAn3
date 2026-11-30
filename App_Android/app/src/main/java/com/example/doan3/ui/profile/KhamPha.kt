@@ -8,6 +8,10 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import java.net.URLEncoder
+import android.os.Build
+import android.media.MediaPlayer
+import android.media.AudioAttributes
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -52,6 +56,8 @@ class KhamPhaActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private lateinit var tts: TextToSpeech
+    private var isTtsReady = false
+    private var mediaPlayer: MediaPlayer? = null
 
     private lateinit var tvWord: TextView
     private lateinit var tvPronunciation: TextView
@@ -131,15 +137,56 @@ class KhamPhaActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts.language = Locale.US
+            val res = tts.setLanguage(Locale.US)
+            isTtsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+        } else {
+            isTtsReady = false
         }
     }
 
     private fun speakCurrentWord(rate: Float = 1.0f) {
-        if (currentIndex < studyList.size) {
-            val wordToSpeak = studyList[currentIndex].word
+        if (currentIndex >= studyList.size) return
+        val wordToSpeak = studyList[currentIndex].word.trim()
+        if (wordToSpeak.isEmpty()) return
+
+        if (isTtsReady && this::tts.isInitialized) {
             tts.setSpeechRate(rate)
-            tts.speak(wordToSpeak, TextToSpeech.QUEUE_FLUSH, null, "")
+            val result = tts.speak(wordToSpeak, TextToSpeech.QUEUE_FLUSH, null, "lexivt_word")
+            if (result == TextToSpeech.SUCCESS) return
+        }
+        // Fallback tự động phát âm thanh MP3 trực tuyến khi máy ảo thiếu gói giọng nói TTS
+        playOnlinePronunciation(wordToSpeak, rate)
+    }
+
+    private fun playOnlinePronunciation(word: String, rate: Float = 1.0f) {
+        try {
+            mediaPlayer?.release()
+            val encoded = URLEncoder.encode(word, "UTF-8")
+            val audioUrl = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=$encoded"
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(audioUrl)
+                setOnPreparedListener { mp ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && rate != 1.0f) {
+                        try {
+                            mp.playbackParams = mp.playbackParams.setSpeed(rate)
+                        } catch (_: Exception) {}
+                    }
+                    mp.start()
+                }
+                setOnErrorListener { _, _, _ ->
+                    Toast.makeText(this@KhamPhaActivity, "Không phát được âm thanh (kiểm tra loa máy ảo)", Toast.LENGTH_SHORT).show()
+                    true
+                }
+                prepareAsync()
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Không thể phát âm thanh lúc này", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -243,7 +290,7 @@ class KhamPhaActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tvWord.text = currentWord.word
             tvPronunciation.text = currentWord.pronunciation
             val cleanMeaning = if (currentWord.meaning.isBlank() || currentWord.meaning == "Từ vựng mới") {
-                "Thuật ngữ: ${currentWord.word} (Chạm loa để luyện phát âm)"
+                "Thuật ngữ: ${currentWord.word}"
             } else {
                 currentWord.meaning
             }
@@ -410,6 +457,8 @@ class KhamPhaActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         stopTimer()
+        mediaPlayer?.release()
+        mediaPlayer = null
         if (this::tts.isInitialized) {
             tts.stop()
             tts.shutdown()

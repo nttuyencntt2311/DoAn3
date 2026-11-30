@@ -46,7 +46,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
         val goalMins = prefs.getInt("DAILY_GOAL_MINUTES", 10)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_fire)
-            .setContentTitle("🔥 Đừng để đứt chuỗi Streak LexiVT!")
+            .setContentTitle("Đừng để đứt chuỗi Streak LexiVT!")
             .setContentText("Chỉ $goalMins phút ôn từ vựng cùng AI hôm nay để giữ vững phong độ nhé.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)

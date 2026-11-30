@@ -133,7 +133,7 @@ class TroLyAIFragment : Fragment() {
                 if (cards.isNotEmpty()) {
                     topWeakWordsText = cards.take(4).joinToString(", ") { it.wordText }
                     dialogBinding.tvXaiProfileInput.text =
-                        "$savedName • Cấp $savedUserLevel • Phát hiện ${cards.size} từ dễ quên ($topWeakWordsText...) ➝ AI sẽ ưu tiên vá đúng nhóm từ này ở Chặng 1!"
+                        "$savedName • Cấp $savedUserLevel • Phát hiện ${cards.size} từ dễ quên ($topWeakWordsText...) AI sẽ ưu tiên vá đúng nhóm từ này ở Chặng 1!"
                 } else {
                     dialogBinding.tvXaiProfileInput.text =
                         "$savedName • Cấp $savedUserLevel • Hồ sơ XAI đã sẵn sàng để thiết kế lộ trình phù hợp nhất cho bạn."
@@ -196,7 +196,7 @@ class TroLyAIFragment : Fragment() {
 
     private fun launchXaiAwareChat(mode: String) {
         val ctx = context ?: return
-        Toast.makeText(ctx, "🧠 Đang tổng hợp dữ liệu bệnh án XAI của bạn...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Đang tổng hợp dữ liệu bệnh án XAI của bạn...", Toast.LENGTH_SHORT).show()
 
         RetrofitClient.getInstance(ctx).getPredictiveFlashcards().enqueue(object : Callback<PredictForgettingResponse> {
             override fun onResponse(call: Call<PredictForgettingResponse>, response: Response<PredictForgettingResponse>) {

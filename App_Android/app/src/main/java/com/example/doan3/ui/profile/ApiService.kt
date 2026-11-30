@@ -16,6 +16,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.DELETE
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
@@ -206,7 +207,18 @@ data class CreateSessionResponse(val sessionId: String, val title: String)
 data class ChatHistoryResponse(val messages: List<HistoryMessage>)
 data class HistoryMessage(val role: String, val text: String)
 
-data class ChatSessionItem(val _id: String, val title: String, val chatType: String)
+data class ChatSessionItem(
+    val _id: String,
+    val title: String,
+    val chatType: String = "TRO_CHUYEN",
+    val isPinned: Boolean = false,
+    val folder: String = "Chung"
+)
+data class UpdateChatSessionRequest(
+    val title: String? = null,
+    val isPinned: Boolean? = null,
+    val folder: String? = null
+)
 data class UserSessionsResponse(val sessions: List<ChatSessionItem>)
 
 // === MODEL CHO TẠO QUIZ BẰNG AI ===
@@ -327,6 +339,15 @@ interface ApiService {
 
     @GET("api/ai/sessions/user/{userId}")
     fun getUserSessions(@Path("userId") userId: String): Call<UserSessionsResponse>
+
+    @PUT("api/ai/session/{sessionId}")
+    fun updateChatSession(
+        @Path("sessionId") sessionId: String,
+        @Body request: UpdateChatSessionRequest
+    ): Call<Any>
+
+    @DELETE("api/ai/session/{sessionId}")
+    fun deleteChatSession(@Path("sessionId") sessionId: String): Call<Any>
 
     // --- ROADMAP (SUSPEND) ---
     @GET("api/ai/my-roadmap")

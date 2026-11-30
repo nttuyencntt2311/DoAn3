@@ -91,35 +91,35 @@ class OnboardingActivity : AppCompatActivity() {
             0 -> {
                 tvTitle.text = "Mục tiêu học tiếng Anh của bạn là gì?"
                 tvSubtitle.text = "LexiVT XAI sẽ cá nhân hóa lộ trình và bộ từ vựng ngay từ ngày đầu."
-                titles[0].text = "🎯 Luyện thi IELTS"
+                titles[0].text = "Luyện thi IELTS"
                 descs[0].text = "Tập trung từ vựng học thuật và đề thi chuẩn band 6.5–8.0+"
-                titles[1].text = "💼 Tiếng Anh công việc"
+                titles[1].text = "Tiếng Anh công việc"
                 descs[1].text = "Từ vựng văn phòng, hợp đồng, họp hành và email chuyên nghiệp"
-                titles[2].text = "🗣️ Giao tiếp & Du lịch"
+                titles[2].text = "Giao tiếp & Du lịch"
                 descs[2].text = "Phản xạ tự nhiên, phát âm chuẩn và từ vựng đời sống hằng ngày"
                 btnNextStep.text = "Tiếp tục"
             }
             1 -> {
                 tvTitle.text = "Trình độ hiện tại của bạn?"
                 tvSubtitle.text = "Giúp hệ thống XAI chọn độ khó khởi điểm phù hợp để tránh quá dễ hoặc quá khó."
-                titles[0].text = "🌱 Mới bắt đầu (A1 – A2)"
+                titles[0].text = "Mới bắt đầu (A1 – A2)"
                 descs[0].text = "Củng cố nền tảng từ vựng cơ bản và cách phát âm chuẩn"
-                titles[1].text = "🚀 Trung cấp (B1 – B2)"
+                titles[1].text = "Trung cấp (B1 – B2)"
                 descs[1].text = "Mở rộng vốn từ học thuật, đọc hiểu nhanh và làm Quiz phản xạ"
-                titles[2].text = "💎 Nâng cao (C1+)"
+                titles[2].text = "Nâng cao (C1+)"
                 descs[2].text = "Tối ưu từ vựng chuyên sâu, thành ngữ và ôn tập chống quên XAI"
                 btnNextStep.text = "Tiếp tục"
             }
             2 -> {
                 tvTitle.text = "Mục tiêu luyện tập mỗi ngày?"
                 tvSubtitle.text = "Duy trì đều đặn mỗi ngày giúp đường cong trí nhớ Ebbinghaus bền vững gấp 3 lần."
-                titles[0].text = "⚡ Nhẹ nhàng • 5 phút / ngày"
+                titles[0].text = "Nhẹ nhàng • 5 phút / ngày"
                 descs[0].text = "Phù hợp người bận rộn, giữ chuỗi Streak dễ dàng"
-                titles[1].text = "🔥 Tiêu chuẩn • 10 phút / ngày"
+                titles[1].text = "Tiêu chuẩn • 10 phút / ngày"
                 descs[1].text = "Cân bằng giữa học từ mới và ôn tập Flashcard thông minh"
-                titles[2].text = "🏆 Tăng tốc • 20 phút / ngày"
+                titles[2].text = "Tăng tốc • 20 phút / ngày"
                 descs[2].text = "Bứt phá vốn từ nhanh chóng cho kỳ thi sắp tới"
-                btnNextStep.text = "Bắt đầu hành trình 🚀"
+                btnNextStep.text = "Bắt đầu hành trình"
             }
         }
     }

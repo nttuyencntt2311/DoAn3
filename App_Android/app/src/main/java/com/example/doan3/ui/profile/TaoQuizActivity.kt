@@ -5,6 +5,8 @@ import android.net.Uri
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.graphics.Color
+import android.widget.ImageView
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -260,7 +262,7 @@ class TaoQuizActivity : AppCompatActivity() {
                     }
                 }
                 val iconBadge = TextView(this).apply {
-                    text = "✨"
+                    text = ""
                     textSize = 32f
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply {
@@ -288,10 +290,10 @@ class TaoQuizActivity : AppCompatActivity() {
                 })
 
                 val tips = listOf(
-                    "📄 Đang phân tích nội dung tài liệu của bạn...",
-                    "🧠 Đang trích xuất từ vựng & câu hỏi trọng tâm...",
-                    "🎯 Đang cân chỉnh độ khó phù hợp trình độ...",
-                    "🚀 Sắp xong rồi, chuẩn bị làm bài nhé!"
+                    "Đang phân tích nội dung tài liệu của bạn...",
+                    "Đang trích xuất từ vựng & câu hỏi trọng tâm...",
+                    "Đang cân chỉnh độ khó phù hợp trình độ...",
+                    "Sắp xong rồi, chuẩn bị làm bài nhé!"
                 )
                 val statusTv = TextView(this).apply {
                     text = tips[0]

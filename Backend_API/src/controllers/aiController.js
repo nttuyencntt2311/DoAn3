@@ -243,7 +243,7 @@ exports.getUserChatSessions = async (req, res) => {
     if (userId && String(userId) !== authUserId) {
       return res.status(403).json({ error: "Không được phép xem danh sách phòng chat của người khác!" });
     }
-    const sessions = await ChatSession.find({ userId: authUserId }).sort({ updatedAt: -1 });
+    const sessions = await ChatSession.find({ userId: authUserId }).sort({ isPinned: -1, updatedAt: -1 });
     res.status(200).json({ sessions });
   } catch (error) {
     console.error("Lỗi lấy danh sách phòng chat:", error);
@@ -978,5 +978,58 @@ exports.generatePostMortem = async (req, res) => {
   } catch (error) {
     console.error("Lỗi Post-Mortem AI:", error.message);
     res.status(500).json({ success: false, message: "Lỗi phân tích bệnh án." });
+  }
+};
+
+// ==========================================
+// CẬP NHẬT PHÒNG CHAT (ĐỔI TÊN / GHIM / GOM NHÓM)
+// ==========================================
+exports.updateChatSession = async (req, res) => {
+  try {
+    const authUserId = req.user.userId || req.user.id;
+    const { sessionId } = req.params;
+    const { title, isPinned, folder } = req.body || {};
+
+    const session = await ChatSession.findOne({ _id: sessionId, userId: authUserId });
+    if (!session) {
+      return res.status(404).json({ message: "Không tìm thấy cuộc trò chuyện!" });
+    }
+
+    if (typeof title === "string" && title.trim().length > 0) {
+      session.title = title.trim().slice(0, 80);
+    }
+    if (typeof isPinned === "boolean") {
+      session.isPinned = isPinned;
+    }
+    if (typeof folder === "string" && folder.trim().length > 0) {
+      session.folder = folder.trim().slice(0, 40);
+    }
+
+    await session.save();
+    return res.status(200).json({ message: "Đã cập nhật cuộc trò chuyện", session });
+  } catch (error) {
+    console.error("Lỗi updateChatSession:", error);
+    return res.status(500).json({ message: "Lỗi máy chủ khi cập nhật cuộc trò chuyện!" });
+  }
+};
+
+// ==========================================
+// XÓA PHÒNG CHAT & TOÀN BỘ TIN NHẮN BÊN TRONG
+// ==========================================
+exports.deleteChatSession = async (req, res) => {
+  try {
+    const authUserId = req.user.userId || req.user.id;
+    const { sessionId } = req.params;
+
+    const session = await ChatSession.findOneAndDelete({ _id: sessionId, userId: authUserId });
+    if (!session) {
+      return res.status(404).json({ message: "Không tìm thấy cuộc trò chuyện để xóa!" });
+    }
+
+    await ChatMessage.deleteMany({ sessionId: session._id });
+    return res.status(200).json({ message: "Đã xóa cuộc trò chuyện thành công!" });
+  } catch (error) {
+    console.error("Lỗi deleteChatSession:", error);
+    return res.status(500).json({ message: "Lỗi máy chủ khi xóa cuộc trò chuyện!" });
   }
 };

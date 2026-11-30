@@ -57,7 +57,7 @@ class ChatAdapter(private val messageList: ArrayList<ChatMessage>) :
 
     fun showTypingIndicator() {
         if (typingIndex != -1) return
-        messageList.add(ChatMessage(text = "🧠 *LexiVT AI đang suy nghĩ và soạn câu trả lời...*", isUser = false))
+        messageList.add(ChatMessage(text = "*LexiVT AI đang suy nghĩ và soạn câu trả lời...*", isUser = false))
         typingIndex = messageList.size - 1
         notifyItemInserted(typingIndex)
     }

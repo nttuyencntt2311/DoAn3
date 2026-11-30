@@ -3,6 +3,15 @@ package com.example.doan3.ui.vocabulary
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import kotlin.math.roundToInt
+import android.widget.ScrollView
+import android.widget.ImageView
+import android.view.Window
+import android.view.Gravity
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.content.res.ColorStateList
+import android.app.Dialog
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.LayoutInflater
@@ -85,7 +94,7 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
 
         binding.btnNotification.setOnClickListener {
             val ctx = context ?: return@setOnClickListener
-            Toast.makeText(ctx, "🔔 Đang tải hộp thư thông báo...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Đang tải hộp thư thông báo...", Toast.LENGTH_SHORT).show()
             RetrofitClient.getInstance(ctx).getMyNotifications()
                 .enqueue(object : Callback<MyNotificationsResponse> {
                     override fun onResponse(
@@ -109,13 +118,13 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
                             "Hiện chưa có thông báo mới từ Quản trị viên.\n\nNếu bạn gặp lỗi hoặc muốn góp ý bài học, hãy bấm 'Gửi báo lỗi / Góp ý' bên dưới nhé!"
                         } else {
                             list.take(6).joinToString("\n\n") { n ->
-                                val tag = if (!n.isRead) "🆕 " else "📌 "
+                                val tag = if (!n.isRead) "🆕 " else ""
                                 "$tag${n.title}\n${n.message}"
                             }
                         }
 
                         AlertDialog.Builder(ctx)
-                            .setTitle("🔔 Thông báo từ LexiVT Admin (${body?.unreadCount ?: 0} mới)")
+                            .setTitle("Thông báo từ LexiVT Admin (${body?.unreadCount ?: 0} mới)")
                             .setMessage(contentText)
                             .setNeutralButton("Gửi báo lỗi / Góp ý") { _, _ ->
                                 startActivity(Intent(ctx, SendEmailActivity::class.java))
@@ -316,35 +325,144 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
 
     private fun showAddPersonalWordDialog() {
         val ctx = requireContext()
-        val container = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 12)
-        }
-        val edtWord = EditText(ctx).apply { hint = "Từ tiếng Anh (VD: resilient)" }
-        val edtIpa = EditText(ctx).apply { hint = "Phiên âm IPA (không bắt buộc, VD: /rɪˈzɪl.jənt/)" }
-        val edtMeaning = EditText(ctx).apply { hint = "Nghĩa tiếng Việt (VD: Kiên cường)" }
-        val edtCat = EditText(ctx).apply {
-            hint = "Chủ đề (VD: Công việc, IELTS, Du lịch)"
-            setText("Cá nhân")
-        }
-        container.addView(edtWord)
-        container.addView(edtIpa)
-        container.addView(edtMeaning)
-        container.addView(edtCat)
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).roundToInt()
 
-        AlertDialog.Builder(ctx)
-            .setTitle("Thêm từ vựng cá nhân ✨")
-            .setMessage("Từ mới sẽ được đưa thẳng vào Sổ tay Tiên tri XAI để nhắc ôn đúng lúc.")
-            .setView(container)
-            .setPositiveButton("Lưu từ mới") { _, _ ->
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(24).toFloat()
+            }
+        }
+
+        // Header đồng bộ LexiVT
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(16) }
+        }
+        val iconBox = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_book)
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EFF6FF"))
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        header.addView(iconBox)
+
+        val titleCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(ctx).apply {
+            text = "Thêm từ vựng cá nhân"
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#0F172A"))
+        })
+        titleCol.addView(TextView(ctx).apply {
+            text = "Đưa thẳng vào Sổ tay Tiên tri XAI để nhắc ôn"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(0, dp(2), 0, 0)
+        })
+        header.addView(titleCol)
+        card.addView(header)
+
+        fun buildInputField(labelText: String, hintText: String, defaultVal: String = ""): EditText {
+            card.addView(TextView(ctx).apply {
+                text = labelText
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#475569"))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(5) }
+            })
+            val edt = EditText(ctx).apply {
+                hint = hintText
+                setText(defaultVal)
+                textSize = 14f
+                setTextColor(Color.parseColor("#0F172A"))
+                setHintTextColor(Color.parseColor("#94A3B8"))
+                isSingleLine = true
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#F8FAFC"))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#E2E8F0"))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+            }
+            card.addView(edt)
+            return edt
+        }
+
+        val edtWord = buildInputField("TỪ TIẾNG ANH *", "VD: resilient")
+        val edtIpa = buildInputField("PHIÊN ÂM IPA (TÙY CHỌN)", "VD: /rɪˈzɪl.jənt/")
+        val edtMeaning = buildInputField("NGHĨA TIẾNG VIỆT *", "VD: Kiên cường")
+        val edtCat = buildInputField("CHỦ ĐỀ", "VD: Công việc, IELTS, Du lịch", "Cá nhân")
+
+        // Hàng nút Hủy & Lưu từ mới
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+
+        val btnCancel = TextView(ctx).apply {
+            text = "Hủy"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#475569"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F1F5F9"))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+
+        val btnSave = TextView(ctx).apply {
+            text = "Lưu từ mới"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.4f)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#2563EB"))
+                cornerRadius = dp(14).toFloat()
+            }
+            setOnClickListener {
                 val word = edtWord.text.toString().trim()
                 val ipa = edtIpa.text.toString().trim()
                 val meaning = edtMeaning.text.toString().trim()
                 val cat = edtCat.text.toString().trim().ifBlank { "Cá nhân" }
                 if (word.isEmpty() || meaning.isEmpty()) {
                     Toast.makeText(ctx, "Vui lòng nhập từ tiếng Anh và nghĩa!", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+                    return@setOnClickListener
                 }
+                dialog.dismiss()
                 RetrofitClient.getInstance(ctx)
                     .addPersonalVocab(PersonalVocabRequest(word, ipa, meaning, cat))
                     .enqueue(object : Callback<PersonalVocabResponse> {
@@ -366,7 +484,19 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
                         }
                     })
             }
-            .setNegativeButton("Hủy", null)
-            .show()
+        }
+
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnSave)
+        card.addView(btnRow)
+
+        val scrollWrap = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            addView(card)
+        }
+        dialog.setContentView(scrollWrap)
+        val widthPx = (resources.displayMetrics.widthPixels * 0.90f).roundToInt()
+        dialog.window?.setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 }
