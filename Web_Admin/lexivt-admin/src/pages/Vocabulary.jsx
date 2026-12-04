@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Search, Edit, Trash2, X } from "lucide-react";
+import { Plus, Search, Edit, Trash2, X, Languages, Loader2 } from "lucide-react";
 import { adminFetch } from "../utils/adminApi";
 
 const CATEGORIES = [
@@ -17,6 +17,8 @@ export default function Vocabulary() {
   const [selectedCategory, setSelectedCategory] = useState("Tất cả");
   const [searchTerm, setSearchTerm] = useState("");
   const [formData, setFormData] = useState({ word: "", phonetic: "", meaning: "", category: CATEGORIES[0] });
+  const [saving, setSaving] = useState(false);
+  const [fixingBatch, setFixingBatch] = useState(false);
 
   useEffect(() => {
     fetchVocabularies();
@@ -71,8 +73,30 @@ export default function Vocabulary() {
     }
   };
 
+  const handleFixMissingMeanings = async () => {
+    if (!window.confirm("Hệ thống sẽ quét toàn bộ từ vựng đang thiếu nghĩa hoặc thiếu IPA và tự động dịch sang tiếng Việt. Tiếp tục?")) {
+      return;
+    }
+    setFixingBatch(true);
+    try {
+      const res = await adminFetch("/api/vocabularies/fix-missing-meanings", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || `Không thể dịch hàng loạt (${res.status})`);
+        return;
+      }
+      alert(data.message || `Đã cập nhật ${data.updatedCount || 0} từ vựng!`);
+      await fetchVocabularies();
+    } catch {
+      alert("Không thể kết nối máy chủ khi dịch hàng loạt.");
+    } finally {
+      setFixingBatch(false);
+    }
+  };
+
   const handleSaveWord = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const url = editingId ? `/api/vocabularies/${editingId}` : "/api/vocabularies";
       const res = await adminFetch(url, {
@@ -91,6 +115,8 @@ export default function Vocabulary() {
       setIsModalOpen(false);
     } catch {
       alert("Đã xảy ra lỗi khi lưu dữ liệu!");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -101,13 +127,23 @@ export default function Vocabulary() {
           <h1 className="text-[28px] font-extrabold text-[#0F172A]">Kho Từ vựng</h1>
           <p className="text-sm text-[#64748B]">Quản lý danh mục từ vựng TOEIC, phiên âm IPA và nghĩa tiếng Việt.</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="px-4 py-2.5 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 self-start shadow-sm transition-colors"
-        >
-          <Plus size={16} />
-          Thêm từ mới
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            onClick={handleFixMissingMeanings}
+            disabled={fixingBatch}
+            className="px-4 py-2.5 rounded-[10px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors"
+          >
+            {fixingBatch ? <Loader2 size={15} className="animate-spin" /> : <Languages size={15} />}
+            {fixingBatch ? "Đang tự dịch..." : "Tự dịch từ thiếu nghĩa"}
+          </button>
+          <button
+            onClick={handleOpenAdd}
+            className="px-4 py-2.5 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors"
+          >
+            <Plus size={16} />
+            Thêm từ mới
+          </button>
+        </div>
       </div>
 
       <div className="soft-card p-4 space-y-3.5">
@@ -212,8 +248,17 @@ export default function Vocabulary() {
                 <input type="text" value={formData.phonetic} onChange={(e) => setFormData({ ...formData, phonetic: e.target.value })} className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:outline-none focus:border-[#2563EB]" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#0F172A] mb-1">Nghĩa tiếng Việt *</label>
-                <input type="text" required value={formData.meaning} onChange={(e) => setFormData({ ...formData, meaning: e.target.value })} className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:outline-none focus:border-[#2563EB]" />
+                <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+                  Nghĩa tiếng Việt {!editingId && <span className="font-normal text-[#64748B]">(để trống = tự dịch)</span>}
+                </label>
+                <input
+                  type="text"
+                  required={Boolean(editingId)}
+                  placeholder="Để trống để hệ thống tự dịch sang tiếng Việt"
+                  value={formData.meaning}
+                  onChange={(e) => setFormData({ ...formData, meaning: e.target.value })}
+                  className="w-full px-3.5 py-2 text-sm rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:outline-none focus:border-[#2563EB]"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#0F172A] mb-1">Chủ đề TOEIC</label>
@@ -223,7 +268,7 @@ export default function Vocabulary() {
               </div>
               <div className="flex gap-2.5 pt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 rounded-[10px] border border-[#E2E8F0] text-[#64748B] text-xs font-semibold">Hủy</button>
-                <button type="submit" className="flex-1 py-2 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold">{editingId ? "Cập nhật" : "Lưu từ vựng"}</button>
+                <button type="submit" disabled={saving} className="flex-1 py-2 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold">{saving ? "Đang lưu & dịch..." : editingId ? "Cập nhật" : "Lưu từ vựng"}</button>
               </div>
             </form>
           </div>

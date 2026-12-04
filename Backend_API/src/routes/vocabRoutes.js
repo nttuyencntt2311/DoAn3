@@ -17,6 +17,7 @@ router.get("/vocabularies/:word", vocabController.getOrFetchVocabulary);
 
 // Chỉ Admin được phép Seed / Thêm / Sửa / Xóa kho từ vựng
 router.post("/vocabularies/seed", verifyToken, requireAdmin, vocabController.seedDefaultVocabulary);
+router.post("/vocabularies/fix-missing-meanings", verifyToken, requireAdmin, vocabController.fixMissingMeanings);
 router.post("/vocabularies", verifyToken, requireAdmin, vocabController.createVocab);
 router.put("/vocabularies/:id", verifyToken, requireAdmin, vocabController.updateVocab);
 router.delete("/vocabularies/:id", verifyToken, requireAdmin, vocabController.deleteVocab);

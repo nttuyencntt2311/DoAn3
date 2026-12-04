@@ -2,6 +2,12 @@ const axios = require("axios");
 const Vocabulary = require("../models/Vocabulary");
 const { updateStreak } = require("../service/streakService");
 const xaiService = require("../service/xaiService");
+const {
+  isMissingOrPlaceholderMeaning,
+  translateEnToVi,
+  fetchPhoneticIPA,
+  enrichWordFields,
+} = require("../service/translateService");
 const User = require("../models/User");
 // 1. Hàm lấy danh sách tất cả từ vựng (GET)
 const jwt = require("jsonwebtoken"); // 🚀 Nhớ thêm dòng này ở đầu file nếu chưa có
@@ -31,16 +37,28 @@ exports.getAllVocabularies = async (req, res) => {
       const user = await User.findById(userId);
       if (user) {
         const progressList = user.vocabProgress || [];
-        const progressMap = {};
+        const progressById = {};
+        const progressByWord = {};
 
         progressList.forEach((p) => {
-          const id = p.wordId || p.word || p._id;
-          if (id) progressMap[id.toString()] = p.proficiency;
+          const prof = Number(p.proficiency) || 0;
+          if (p.wordId) {
+            const k = p.wordId.toString();
+            progressById[k] = Math.max(progressById[k] || 0, prof);
+          }
+          if (p.word) {
+            const raw = p.word.toString();
+            progressById[raw] = Math.max(progressById[raw] || 0, prof);
+            const wKey = raw.trim().toLowerCase();
+            progressByWord[wKey] = Math.max(progressByWord[wKey] || 0, prof);
+          }
         });
 
         const personalizedVocab = vocabularies.map((v) => {
           const vObj = v.toObject();
-          vObj.proficiency = progressMap[vObj._id.toString()] || 0;
+          const byId = progressById[vObj._id.toString()] || 0;
+          const byWord = progressByWord[(vObj.word || "").trim().toLowerCase()] || 0;
+          vObj.proficiency = Math.max(byId, byWord);
           return vObj;
         });
 
@@ -61,42 +79,83 @@ exports.getAllVocabularies = async (req, res) => {
     res.status(500).json({ message: "Lỗi server khi lấy danh sách" });
   }
 };
-// 2. Hàm lấy từ vựng: Kiểm tra DB trước, không có thì gọi Dictionary API (GET)
+// 2. Hàm lấy từ vựng: Kiểm tra DB trước, không có thì tự dịch tiếng Việt + lấy IPA (GET)
 exports.getOrFetchVocabulary = async (req, res) => {
-  const { word } = req.params;
+  const rawWord = String(req.params.word || "").trim();
+  if (!rawWord) {
+    return res.status(400).json({ message: "Thiếu từ vựng cần tra cứu" });
+  }
 
   try {
-    // 1. Tìm trong DB
-    let vocab = await Vocabulary.findOne({ word: word.toLowerCase() });
+    // 1. Tìm trong DB (không phân biệt hoa thường)
+    const escaped = rawWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let vocab = await Vocabulary.findOne({ word: new RegExp(`^${escaped}$`, "i") });
 
     if (vocab) {
-      return res.status(200).json(vocab); // Tìm thấy trong DB
+      // Nếu từ có sẵn trong DB nhưng đang bị thiếu nghĩa / nghĩa tiếng Anh -> tự dịch bổ sung
+      const enriched = await enrichWordFields({
+        word: vocab.word,
+        meaning: vocab.meaning,
+        phonetic: vocab.phonetic,
+      });
+      if (enriched.meaningChanged || enriched.phoneticChanged) {
+        if (enriched.meaningChanged) vocab.meaning = enriched.meaning;
+        if (enriched.phoneticChanged) vocab.phonetic = enriched.phonetic;
+        await vocab.save();
+      }
+      return res.status(200).json(vocab);
     }
 
-    // 2. Không thấy, gọi Dictionary API
-    const response = await axios.get(
-      `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`,
-    );
-    const data = response.data[0];
+    // 2. Không thấy trong DB -> Tự dịch sang tiếng Việt + lấy IPA
+    const [viMeaning, ipa] = await Promise.all([
+      translateEnToVi(rawWord),
+      fetchPhoneticIPA(rawWord),
+    ]);
 
-    // 3. Xử lý dữ liệu trả về để lưu vào DB
+    let finalMeaning = viMeaning;
+    let finalPhonetic = ipa;
+    let canonicalWord = rawWord.toLowerCase();
+
+    // Thử gọi Dictionary API để chuẩn hóa từ / lấy thêm IPA nếu cần
+    try {
+      const response = await axios.get(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(rawWord)}`,
+        { timeout: 3500 },
+      );
+      const data = Array.isArray(response.data) ? response.data[0] : null;
+      if (data) {
+        canonicalWord = data.word || canonicalWord;
+        if (!finalPhonetic) {
+          finalPhonetic =
+            data.phonetic ||
+            (Array.isArray(data.phonetics) ? data.phonetics.find((p) => p?.text)?.text || "" : "");
+        }
+        if (!finalMeaning) {
+          const engDef = data.meanings?.[0]?.definitions?.[0]?.definition || "";
+          if (engDef) {
+            finalMeaning = (await translateEnToVi(engDef)) || engDef;
+          }
+        }
+      }
+    } catch (_) {
+      // Bỏ qua nếu Dictionary API không có cụm từ nhiều chữ nhưng đã dịch được nghĩa tiếng Việt
+    }
+
+    if (!finalMeaning) {
+      return res.status(404).json({ message: "Không tìm thấy nghĩa cho từ vựng này" });
+    }
+
     const newVocab = new Vocabulary({
-      word: data.word,
-      phonetic: data.phonetic || "",
-      meaning:
-        data.meanings?.[0]?.definitions?.[0]?.definition ||
-        "Chưa có định nghĩa",
-      defEng: data.meanings?.[0]?.definitions?.[0]?.definition || "",
+      word: canonicalWord,
+      phonetic: finalPhonetic,
+      meaning: finalMeaning,
+      category: "Tra cứu",
+      proficiency: 0,
     });
 
     await newVocab.save();
     res.status(200).json(newVocab);
   } catch (error) {
-    if (error.response && error.response.status === 404) {
-      return res
-        .status(404)
-        .json({ message: "Từ vựng không tồn tại trong từ điển" });
-    }
     res.status(500).json({
       message: "Không tìm thấy từ vựng hoặc lỗi server",
       error: error.message,
@@ -104,10 +163,33 @@ exports.getOrFetchVocabulary = async (req, res) => {
   }
 };
 
-// 3. Hàm thêm từ vựng mới thủ công (POST)
+// 3. Hàm thêm từ vựng mới thủ công (POST) - Tự dịch nghĩa & lấy IPA nếu để trống
 exports.createVocab = async (req, res) => {
   try {
-    const newVocab = new Vocabulary(req.body);
+    const word = String(req.body.word || "").trim();
+    if (!word) {
+      return res.status(400).json({ message: "Vui lòng nhập từ tiếng Anh!" });
+    }
+
+    const enriched = await enrichWordFields({
+      word,
+      meaning: req.body.meaning || "",
+      phonetic: req.body.phonetic || "",
+    });
+
+    const finalMeaning = enriched.meaning || String(req.body.meaning || "").trim();
+    if (!finalMeaning) {
+      return res.status(400).json({
+        message: "Không thể tự động dịch từ này lúc này, vui lòng nhập nghĩa tiếng Việt.",
+      });
+    }
+
+    const newVocab = new Vocabulary({
+      ...req.body,
+      word,
+      phonetic: enriched.phonetic || req.body.phonetic || "",
+      meaning: finalMeaning,
+    });
     await newVocab.save();
     res.status(201).json(newVocab);
   } catch (error) {
@@ -166,18 +248,40 @@ exports.updateProficiency = async (req, res) => {
       user.vocabProgress = [];
     }
 
-    // Quét cả wordId và word phòng trường hợp Schema đặt tên khác
-    const vocabIndex = user.vocabProgress.findIndex(
-      (v) =>
-        (v.wordId && v.wordId.toString() === id) ||
-        (v.word && v.word.toString() === id),
-    );
+    // Tra cứu bản ghi từ vựng để chuẩn hóa word text & tránh lưu trùng bản ghi trong vocabProgress
+    let vocabDoc = null;
+    try {
+      if (id && id.toString().length === 24) {
+        vocabDoc = await Vocabulary.findById(id).select("_id word");
+      }
+      if (!vocabDoc && id) {
+        vocabDoc = await Vocabulary.findOne({ word: new RegExp(`^${String(id).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }).select("_id word");
+      }
+    } catch (_) {}
+
+    const targetIdStr = vocabDoc ? vocabDoc._id.toString() : String(id);
+    const targetWordLower = vocabDoc ? vocabDoc.word.toLowerCase() : String(id).toLowerCase();
+
+    // Quét cả wordId và word (kể cả bản ghi cũ từng lưu ObjectId hoặc chữ)
+    const vocabIndex = user.vocabProgress.findIndex((v) => {
+      const vWordId = v.wordId ? v.wordId.toString() : "";
+      const vWord = v.word ? v.word.toString() : "";
+      return (
+        vWordId === targetIdStr ||
+        vWordId === String(id) ||
+        vWord === targetIdStr ||
+        vWord === String(id) ||
+        vWord.toLowerCase() === targetWordLower
+      );
+    });
 
     let isNewlyMastered = false;
 
     if (vocabIndex > -1) {
-      // Đã từng học -> Cập nhật điểm, thời điểm ôn gần nhất & số lần ôn cho Ebbinghaus/XAI
+      // Đã từng học -> Cập nhật điểm, chuẩn hóa word/wordId & số lần ôn cho Ebbinghaus/XAI
       const oldProficiency = user.vocabProgress[vocabIndex].proficiency || 0;
+      user.vocabProgress[vocabIndex].wordId = targetIdStr;
+      if (vocabDoc?.word) user.vocabProgress[vocabIndex].word = vocabDoc.word;
       user.vocabProgress[vocabIndex].proficiency = proficiency;
       user.vocabProgress[vocabIndex].lastReviewedDate = new Date();
       user.vocabProgress[vocabIndex].reviewCount =
@@ -188,16 +292,30 @@ exports.updateProficiency = async (req, res) => {
         isNewlyMastered = true;
       }
 
+      // Xóa mọi bản ghi trùng lặp cũ của cùng từ này trong vocabProgress
+      user.vocabProgress = user.vocabProgress.filter((v, idx) => {
+        if (idx === vocabIndex) return true;
+        const vWordId = v.wordId ? v.wordId.toString() : "";
+        const vWord = v.word ? v.word.toString() : "";
+        const isDup =
+          vWordId === targetIdStr ||
+          vWordId === String(id) ||
+          vWord === targetIdStr ||
+          vWord === String(id) ||
+          vWord.toLowerCase() === targetWordLower;
+        return !isDup;
+      });
+
       // Lệnh BẮT BUỘC để Mongoose chịu lưu sự thay đổi bên trong mảng
       user.markModified("vocabProgress");
     } else {
-      // Chưa từng học -> Thêm mới
+      // Chưa từng học -> Thêm mới với đúng chữ tiếng Anh + ObjectId
       user.vocabProgress.push({
-        word: id,
-        wordId: id,
+        word: vocabDoc ? vocabDoc.word : String(id),
+        wordId: targetIdStr,
         proficiency: proficiency,
-        lastReviewedDate: new Date(), // 🚀 BỔ SUNG Ở ĐÂY
-        reviewCount: 1, // 🚀 BỔ SUNG Ở ĐÂY
+        lastReviewedDate: new Date(),
+        reviewCount: 1,
       });
 
       if (proficiency >= 80) {
@@ -1166,79 +1284,32 @@ async function autoEnrichVocabInMongo(wordDetail, fallbackWordText) {
     if (!rawWord || rawWord === "Unknown") return wordDetail;
 
     const currentMeaning = (wordDetail?.meaning || "").trim();
-    const needsMeaning =
-      !currentMeaning ||
-      currentMeaning.toLowerCase() === "từ vựng mới" ||
-      currentMeaning === "Cần ôn tập gấp" ||
-      currentMeaning.startsWith("Thuật ngữ:") ||
-      currentMeaning.startsWith("Nhấn loa");
-    const needsPhonetic = !(wordDetail?.phonetic || "").trim();
+    const currentPhonetic = (wordDetail?.phonetic || "").trim();
 
-    if (!needsMeaning && !needsPhonetic) return wordDetail;
-
-    let translatedMeaning = currentMeaning;
-    let fetchedPhonetic = (wordDetail?.phonetic || "").trim();
-
-    if (needsMeaning) {
-      try {
-        const transUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(rawWord)}`;
-        const res = await axios.get(transUrl, {
-          timeout: 3500,
-          headers: { "User-Agent": "Mozilla/5.0" },
-        });
-        const segs = Array.isArray(res.data?.[0]) ? res.data[0] : [];
-        const combined = segs.map((s) => (Array.isArray(s) ? s[0] || "" : "")).join("").trim();
-        if (combined) {
-          translatedMeaning = combined.charAt(0).toUpperCase() + combined.slice(1);
-        }
-      } catch (e) {
-        console.warn(`⚠️ Không dịch được '${rawWord}':`, e.message);
-      }
-    }
-
-    if (needsPhonetic) {
-      try {
-        const firstToken = rawWord.split(/\s+/)[0];
-        if (firstToken) {
-          const dictRes = await axios.get(
-            `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(firstToken.toLowerCase())}`,
-            { timeout: 3000 }
-          );
-          const entry = Array.isArray(dictRes.data) ? dictRes.data[0] : null;
-          if (entry) {
-            fetchedPhonetic =
-              entry.phonetic ||
-              (Array.isArray(entry.phonetics) ? (entry.phonetics.find((p) => p?.text)?.text || "") : "");
-          }
-        }
-      } catch (_) {}
-    }
+    const enriched = await enrichWordFields({
+      word: rawWord,
+      meaning: currentMeaning,
+      phonetic: currentPhonetic,
+    });
 
     if (wordDetail) {
-      let dirty = false;
-      if (needsMeaning && translatedMeaning && translatedMeaning !== currentMeaning) {
-        wordDetail.meaning = translatedMeaning;
-        dirty = true;
-      }
-      if (needsPhonetic && fetchedPhonetic) {
-        wordDetail.phonetic = fetchedPhonetic;
-        dirty = true;
-      }
-      if (dirty) {
+      if (enriched.meaningChanged || enriched.phoneticChanged) {
+        if (enriched.meaningChanged) wordDetail.meaning = enriched.meaning;
+        if (enriched.phoneticChanged) wordDetail.phonetic = enriched.phonetic;
         await wordDetail.save();
         console.log(`✅ Đã tự động cập nhật MongoDB: ${rawWord} -> ${wordDetail.meaning} (${wordDetail.phonetic})`);
       }
       return wordDetail;
-    } else if (translatedMeaning && translatedMeaning !== "Từ vựng mới") {
+    } else if (enriched.meaning && !isMissingOrPlaceholderMeaning(enriched.meaning, rawWord)) {
       const created = new Vocabulary({
         word: rawWord,
-        meaning: translatedMeaning,
-        phonetic: fetchedPhonetic,
+        meaning: enriched.meaning,
+        phonetic: enriched.phonetic,
         category: "Ôn tập AI",
         proficiency: 0,
       });
       await created.save();
-      console.log(`✅ Đã tạo mới từ vựng trong MongoDB: ${rawWord} -> ${translatedMeaning}`);
+      console.log(`✅ Đã tạo mới từ vựng trong MongoDB: ${rawWord} -> ${enriched.meaning}`);
       return created;
     }
   } catch (err) {
@@ -1257,6 +1328,66 @@ exports.getPredictiveFlashcards = async (req, res) => {
     const user = await User.findById(userId);
     if (!user || !user.vocabProgress || user.vocabProgress.length === 0) {
       return res.status(200).json({ message: "Trống", warning: "", predictiveFlashcards: [] });
+    }
+
+    // Tự động dọn & gộp bản ghi trùng cũ trong user.vocabProgress (lưu vĩnh viễn vào MongoDB)
+    try {
+      const allMeta = await Vocabulary.find().select("_id word").lean();
+      const idToWord = new Map();
+      const wordToId = new Map();
+      for (const m of allMeta) {
+        const idStr = m._id.toString();
+        const wLower = (m.word || "").trim().toLowerCase();
+        idToWord.set(idStr, m.word);
+        if (wLower && !wordToId.has(wLower)) wordToId.set(wLower, idStr);
+      }
+
+      const mergedMap = new Map();
+      let hadDuplicates = false;
+      for (const p of user.vocabProgress) {
+        const rawId = p.wordId ? p.wordId.toString() : "";
+        const rawWord = p.word ? p.word.toString().trim() : "";
+        let canonWord = idToWord.get(rawId) || idToWord.get(rawWord) || rawWord;
+        let canonId =
+          (idToWord.has(rawId) ? rawId : "") ||
+          (idToWord.has(rawWord) ? rawWord : "") ||
+          wordToId.get(canonWord.toLowerCase()) ||
+          rawId;
+        const key = (canonWord || canonId).toLowerCase();
+        if (!key) continue;
+
+        if (!mergedMap.has(key)) {
+          mergedMap.set(key, {
+            ...(typeof p.toObject === "function" ? p.toObject() : p),
+            wordId: canonId || p.wordId,
+            word: canonWord || p.word,
+          });
+        } else {
+          hadDuplicates = true;
+          const prev = mergedMap.get(key);
+          const prevTime = prev.lastReviewedDate ? new Date(prev.lastReviewedDate).getTime() : 0;
+          const curTime = p.lastReviewedDate ? new Date(p.lastReviewedDate).getTime() : 0;
+          mergedMap.set(key, {
+            ...prev,
+            wordId: canonId || prev.wordId,
+            word: canonWord || prev.word,
+            proficiency: Math.max(prev.proficiency || 0, p.proficiency || 0),
+            mistakeCount: Math.max(prev.mistakeCount || 0, p.mistakeCount || 0),
+            reviewCount: Math.max(prev.reviewCount || 1, p.reviewCount || 1),
+            lastReviewedDate: curTime >= prevTime ? (p.lastReviewedDate || prev.lastReviewedDate) : prev.lastReviewedDate,
+          });
+        }
+      }
+
+      if (hadDuplicates) {
+        user.vocabProgress = Array.from(mergedMap.values());
+        user.wordsLearned = user.vocabProgress.filter((v) => (v.proficiency || 0) >= 80).length;
+        user.markModified("vocabProgress");
+        await user.save();
+        console.log(`🧹 Đã tự động gộp bản ghi trùng trong vocabProgress của user ${userId}`);
+      }
+    } catch (dedupErr) {
+      console.warn("⚠️ Bỏ qua lỗi gộp trùng vocabProgress:", dedupErr.message);
     }
 
     // Lọc các từ chưa đạt thành thạo tuyệt đối (< 95) hoặc đã lâu chưa ôn (>= 2 ngày)
@@ -1361,10 +1492,19 @@ exports.getPredictiveFlashcards = async (req, res) => {
     // Sắp xếp từ có nguy cơ quên cao nhất (predicted_accuracy thấp nhất) lên đầu
     finalFlashcards.sort((a, b) => a.predicted_accuracy - b.predicted_accuracy);
 
+    // Gộp/loại trùng theo wordText (giữ thẻ có nguy cơ quên cao nhất ở đầu)
+    const seenWords = new Set();
+    const uniqueFlashcards = finalFlashcards.filter((card) => {
+      const key = String(card.wordText || card.wordId || "").trim().toLowerCase();
+      if (!key || seenWords.has(key)) return false;
+      seenWords.add(key);
+      return true;
+    });
+
     res.status(200).json({
       message: "Thành công!",
-      warning: `Sổ tay Tiên tri XAI phát hiện ${finalFlashcards.length} từ vựng có nguy cơ quên cao. Hãy ôn lại ngay!`,
-      predictiveFlashcards: finalFlashcards,
+      warning: `Sổ tay Tiên tri XAI phát hiện ${uniqueFlashcards.length} từ vựng có nguy cơ quên cao. Hãy ôn lại ngay!`,
+      predictiveFlashcards: uniqueFlashcards,
     });
   } catch (error) {
     console.error("Lỗi Sổ tay Tiên tri:", error);
@@ -1373,7 +1513,7 @@ exports.getPredictiveFlashcards = async (req, res) => {
 };
 
 // =========================================================
-// HỌC VIÊN TỰ THÊM TỪ VỰNG CÁ NHÂN -> ĐƯA THẲNG VÀO VÒNG LẶP XAI
+// HỌC VIÊN TỰ THÊM TỪ VỰNG CÁ NHÂN -> TỰ DỊCH NẾU ĐỂ TRỐNG + ĐƯA VÀO XAI
 // =========================================================
 exports.addPersonalVocab = async (req, res) => {
   try {
@@ -1381,31 +1521,67 @@ exports.addPersonalVocab = async (req, res) => {
     if (!userId) return res.status(401).json({ error: "Vui lòng đăng nhập!" });
 
     const rawWord = (req.body.word || "").trim();
-    const meaning = (req.body.meaning || "").trim();
-    const pronunciation = (req.body.pronunciation || "").trim();
+    let meaning = (req.body.meaning || "").trim();
+    let pronunciation = (req.body.pronunciation || req.body.phonetic || "").trim();
     const category = (req.body.category || "Cá nhân").trim();
 
-    if (!rawWord || !meaning) {
-      return res.status(400).json({ error: "Vui lòng nhập đầy đủ từ tiếng Anh và nghĩa tiếng Việt!" });
+    if (!rawWord) {
+      return res.status(400).json({ error: "Vui lòng nhập từ tiếng Anh!" });
     }
 
-    let vocab = await Vocabulary.findOne({ word: new RegExp(`^${rawWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") });
+    // Tự động dịch nghĩa tiếng Việt và lấy IPA nếu người dùng để trống
+    const enriched = await enrichWordFields({
+      word: rawWord,
+      meaning,
+      phonetic: pronunciation,
+    });
+    meaning = enriched.meaning || meaning;
+    pronunciation = enriched.phonetic || pronunciation;
+
+    if (!meaning) {
+      return res.status(400).json({
+        error: "Không thể tự động dịch từ này lúc này. Vui lòng nhập nghĩa tiếng Việt!",
+      });
+    }
+
+    let vocab = await Vocabulary.findOne({
+      word: new RegExp(`^${rawWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+    });
     if (!vocab) {
       vocab = new Vocabulary({
         word: rawWord,
-        phonetic: pronunciation || req.body.phonetic || "",
+        phonetic: pronunciation,
         meaning,
         category,
         proficiency: 20,
       });
       await vocab.save();
+    } else {
+      let dirty = false;
+      if (isMissingOrPlaceholderMeaning(vocab.meaning, vocab.word) && meaning) {
+        vocab.meaning = meaning;
+        dirty = true;
+      }
+      if (!vocab.phonetic && pronunciation) {
+        vocab.phonetic = pronunciation;
+        dirty = true;
+      }
+      if (dirty) await vocab.save();
     }
 
     const user = await User.findById(userId);
     if (user) {
-      const exists = (user.vocabProgress || []).some(
-        (p) => (p.word || "").toLowerCase() === vocab.word.toLowerCase()
-      );
+      const vocabIdStr = vocab._id.toString();
+      const vocabWordLower = vocab.word.toLowerCase();
+      const exists = (user.vocabProgress || []).some((p) => {
+        const pId = p.wordId ? p.wordId.toString() : "";
+        const pWord = p.word ? p.word.toString() : "";
+        return (
+          pId === vocabIdStr ||
+          pWord === vocabIdStr ||
+          pWord.toLowerCase() === vocabWordLower
+        );
+      });
       if (!exists) {
         user.vocabProgress.push({
           wordId: vocab._id.toString(),
@@ -1426,5 +1602,80 @@ exports.addPersonalVocab = async (req, res) => {
   } catch (error) {
     console.error("Lỗi addPersonalVocab:", error);
     res.status(500).json({ error: "Lỗi máy chủ khi thêm từ vựng cá nhân" });
+  }
+};
+
+// =========================================================
+// ADMIN: QUÉT & DỊCH HÀNG LOẠT TOÀN BỘ TỪ ĐANG THIẾU NGHĨA TRONG MONGODB
+// =========================================================
+exports.fixMissingMeanings = async (req, res) => {
+  try {
+    const allVocabs = await Vocabulary.find();
+    const targets = allVocabs.filter(
+      (v) => isMissingOrPlaceholderMeaning(v.meaning, v.word) || !(v.phonetic || "").trim()
+    );
+
+    if (targets.length === 0) {
+      return res.status(200).json({
+        message: "Tất cả từ vựng trong kho đã có đủ nghĩa tiếng Việt và phiên âm IPA!",
+        totalScanned: allVocabs.length,
+        targetsFound: 0,
+        updatedCount: 0,
+        failedCount: 0,
+        samples: [],
+      });
+    }
+
+    let updatedCount = 0;
+    let failedCount = 0;
+    const samples = [];
+    const BATCH_SIZE = 5;
+
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const batch = targets.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map(async (vocab) => {
+          try {
+            const enriched = await enrichWordFields({
+              word: vocab.word,
+              meaning: vocab.meaning,
+              phonetic: vocab.phonetic,
+            });
+            if (enriched.meaningChanged || enriched.phoneticChanged) {
+              if (enriched.meaningChanged) vocab.meaning = enriched.meaning;
+              if (enriched.phoneticChanged) vocab.phonetic = enriched.phonetic;
+              await vocab.save();
+              updatedCount++;
+              if (samples.length < 10) {
+                samples.push({
+                  word: vocab.word,
+                  meaning: vocab.meaning,
+                  phonetic: vocab.phonetic,
+                });
+              }
+            } else if (isMissingOrPlaceholderMeaning(vocab.meaning, vocab.word)) {
+              failedCount++;
+            }
+          } catch (_) {
+            failedCount++;
+          }
+        })
+      );
+      if (i + BATCH_SIZE < targets.length) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    res.status(200).json({
+      message: `Đã dịch và cập nhật thành công ${updatedCount}/${targets.length} từ thiếu nghĩa/IPA!`,
+      totalScanned: allVocabs.length,
+      targetsFound: targets.length,
+      updatedCount,
+      failedCount,
+      samples,
+    });
+  } catch (error) {
+    console.error("Lỗi fixMissingMeanings:", error);
+    res.status(500).json({ message: "Lỗi máy chủ khi dịch hàng loạt từ vựng", error: error.message });
   }
 };

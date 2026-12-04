@@ -415,8 +415,8 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
         }
 
         val edtWord = buildInputField("TỪ TIẾNG ANH *", "VD: resilient")
-        val edtIpa = buildInputField("PHIÊN ÂM IPA (TÙY CHỌN)", "VD: /rɪˈzɪl.jənt/")
-        val edtMeaning = buildInputField("NGHĨA TIẾNG VIỆT *", "VD: Kiên cường")
+        val edtIpa = buildInputField("PHIÊN ÂM IPA (ĐỂ TRỐNG = TỰ LẤY)", "VD: /rɪˈzɪl.jənt/")
+        val edtMeaning = buildInputField("NGHĨA TIẾNG VIỆT (ĐỂ TRỐNG = TỰ DỊCH)", "Để trống để tự dịch nghĩa tiếng Việt")
         val edtCat = buildInputField("CHỦ ĐỀ", "VD: Công việc, IELTS, Du lịch", "Cá nhân")
 
         // Hàng nút Hủy & Lưu từ mới
@@ -458,11 +458,14 @@ class VocabularyFragment : Fragment(), TextToSpeech.OnInitListener {
                 val ipa = edtIpa.text.toString().trim()
                 val meaning = edtMeaning.text.toString().trim()
                 val cat = edtCat.text.toString().trim().ifBlank { "Cá nhân" }
-                if (word.isEmpty() || meaning.isEmpty()) {
-                    Toast.makeText(ctx, "Vui lòng nhập từ tiếng Anh và nghĩa!", Toast.LENGTH_SHORT).show()
+                if (word.isEmpty()) {
+                    Toast.makeText(ctx, "Vui lòng nhập từ tiếng Anh!", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 dialog.dismiss()
+                if (meaning.isEmpty()) {
+                    Toast.makeText(ctx, "Đang tự dịch nghĩa & lấy phiên âm cho '$word'...", Toast.LENGTH_SHORT).show()
+                }
                 RetrofitClient.getInstance(ctx)
                     .addPersonalVocab(PersonalVocabRequest(word, ipa, meaning, cat))
                     .enqueue(object : Callback<PersonalVocabResponse> {
